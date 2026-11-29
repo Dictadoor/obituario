@@ -1,40 +1,42 @@
 /**
- * Obituario – public GitHub repository loader (FR-01, Phase B).
+ * Obituario – public GitHub repository loader, ZIP transport (FR-01).
  *
  * Downloads a public repository as a ZIP from the GitHub REST API
  *   GET https://api.github.com/repos/{owner}/{repo}/zipball[/{ref}]
- * which answers 302 to codeload.github.com. Both hosts send permissive CORS
- * headers for anonymous requests, so this runs directly in a browser.
+ * which answers 302 to codeload.github.com.
  *
- * Browser/CORS design:
- *   - The only request header is `Accept`, which is CORS-safelisted, so the
- *     browser sends a simple request with no preflight. Adding a custom header
- *     (for example X-GitHub-Api-Version) would trigger a preflight that the
- *     codeload redirect target does not need to answer.
+ * USE THIS TRANSPORT IN NODE (CLI, MCP server, tests), NOT IN A BROWSER.
+ * Measured on 2026-11-29: api.github.com answers the zipball request with
+ * `302` and `Access-Control-Allow-Origin: *`, but the redirect target
+ * codeload.github.com answers `200` with
+ * `Access-Control-Allow-Origin: https://render.githubusercontent.com`.
+ * A page on any other origin therefore cannot read the ZIP body. Browsers use
+ * the tree transport in GitHubTreeLoader.ts instead. No proxy is involved.
+ *
+ * Request hygiene (also applies in Node):
+ *   - The only request header is `Accept`.
  *   - `credentials: 'omit'` and `referrerPolicy: 'no-referrer'`: no cookies, no
- *     Authorization header, no referrer. This loader deliberately has no token
- *     option. Public repositories only; private repositories answer 404.
+ *     Authorization header, no referrer. There is deliberately no token option.
+ *     Public repositories only; private repositories answer 404.
  *   - Unauthenticated API use is limited to 60 requests per hour per IP. A
  *     rate-limit answer becomes ArchiveError('rate-limited') with `resetAt`.
  *
  * Limits: Content-Length is checked up front and the body is read under a hard
  * byte cap, so a server that omits or lies about the length cannot exhaust memory.
- *
- * Errors never include the request URL, response bodies, or underlying
- * exception text, so nothing sensitive can reach logs or the UI.
+ * Errors never include the request URL, response bodies, or exception text.
  */
 
 import { ArchiveError, DEFAULT_ARCHIVE_LIMITS, type ArchiveLimits } from '../core/archiveLimits.js';
 import { parseGitHubUrl, type GitHubRepoRef } from '../core/githubUrl.js';
+import { readCapped, statusError, type FetchLike } from './githubHttp.js';
 import { ZipFileReader } from './ZipFileReader.js';
 
-/** Same shape as the global `fetch`. Inject a stub in tests. */
-export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
+export type { FetchLike } from './githubHttp.js';
 
 export interface LoadOptions {
   fetch?: FetchLike;
   limits?: ArchiveLimits;
-  /** Abort the download after this many milliseconds. Default 30 000. */
+  /** Abort a request after this many milliseconds. Default 30 000. */
   timeoutMs?: number;
 }
 
@@ -52,63 +54,6 @@ export function buildZipballUrl(repo: GitHubRepoRef): string {
   const base = `https://api.github.com/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/zipball`;
   if (repo.ref === null) return base;
   return `${base}/${repo.ref.split('/').map(encodeURIComponent).join('/')}`;
-}
-
-function rateLimitError(response: Response): ArchiveError {
-  const reset = Number(response.headers.get('x-ratelimit-reset'));
-  const resetAt = Number.isFinite(reset) && reset > 0 ? new Date(reset * 1000).toISOString() : undefined;
-  const when = resetAt !== undefined ? ` Try again after ${resetAt}.` : ' Try again later.';
-  return new ArchiveError('rate-limited', `GitHub rate limit reached.${when}`, {
-    status: response.status,
-    ...(resetAt !== undefined ? { resetAt } : {}),
-  });
-}
-
-function statusError(response: Response): ArchiveError {
-  if (response.status === 404) {
-    return new ArchiveError(
-      'not-found',
-      'Repository or ref not found. Only public repositories can be scanned.',
-      { status: 404 },
-    );
-  }
-  const exhausted = response.headers.get('x-ratelimit-remaining') === '0';
-  if (response.status === 429 || (response.status === 403 && exhausted)) return rateLimitError(response);
-  return new ArchiveError('http-error', `GitHub answered with HTTP ${response.status}.`, { status: response.status });
-}
-
-async function readCapped(response: Response, maxBytes: number): Promise<Uint8Array> {
-  const tooLarge = () => new ArchiveError('archive-too-large', 'The archive is larger than the allowed size.');
-
-  const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > maxBytes) throw tooLarge();
-
-  if (response.body === null) {
-    const buffer = new Uint8Array(await response.arrayBuffer());
-    if (buffer.length > maxBytes) throw tooLarge();
-    return buffer;
-  }
-
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.length;
-    if (total > maxBytes) {
-      await reader.cancel();
-      throw tooLarge();
-    }
-    chunks.push(value);
-  }
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return out;
 }
 
 /**

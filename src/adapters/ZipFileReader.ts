@@ -20,6 +20,7 @@
 import { unzipSync, type UnzipFileInfo } from 'fflate';
 import type { FileEntry, FileReader } from '../core/ports.js';
 import { shouldExclude } from '../core/exclusions.js';
+import { normaliseArchivePath } from '../core/archivePath.js';
 import { ArchiveError, DEFAULT_ARCHIVE_LIMITS, type ArchiveLimits } from '../core/archiveLimits.js';
 
 interface ListedEntry {
@@ -28,18 +29,6 @@ interface ListedEntry {
   /** Normalised path with forward slashes and no leading "./". */
   path: string;
   originalSize: number;
-}
-
-function normaliseName(name: string): string {
-  const forward = name.replace(/\\/g, '/');
-  if (forward.startsWith('/') || /^[A-Za-z]:/.test(forward) || forward.includes('\0')) {
-    throw new ArchiveError('unsafe-path', 'The archive contains an unsafe file path.');
-  }
-  const parts = forward.split('/').filter(part => part !== '' && part !== '.');
-  if (parts.some(part => part === '..')) {
-    throw new ArchiveError('unsafe-path', 'The archive contains an unsafe file path.');
-  }
-  return parts.join('/');
 }
 
 /** Returns the single top-level folder shared by every file, or null. */
@@ -84,7 +73,7 @@ export class ZipFileReader implements FileReader {
       if (declaredTotal > limits.maxTotalUncompressedBytes) {
         throw new ArchiveError('uncompressed-too-large', 'The archive expands to more than the allowed size.');
       }
-      const path = normaliseName(info.name);
+      const path = normaliseArchivePath(info.name);
       if (info.name.endsWith('/') || path === '') return false;
       listed.push({ rawName: info.name, path, originalSize: info.originalSize });
       return false;
