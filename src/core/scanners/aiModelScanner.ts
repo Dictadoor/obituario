@@ -23,7 +23,7 @@ import type { Artifact, Location } from '../models.js';
 const DECODER = new TextDecoder();
 
 /** Source file extensions to scan for model ID strings. */
-const SCANNABLE_EXTENSIONS = new Set([
+export const SCANNABLE_EXTENSIONS = new Set([
   '.ts', '.tsx', '.js', '.mjs', '.cjs',
   '.py', '.rb', '.go', '.cs',
   '.json', '.yaml', '.yml', '.toml', '.env',

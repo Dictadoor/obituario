@@ -30,6 +30,8 @@ export type ArchiveErrorCode =
   | 'archive-too-large'
   | 'too-many-entries'
   | 'uncompressed-too-large'
+  | 'tree-truncated'
+  | 'invalid-response'
   | 'not-found'
   | 'rate-limited'
   | 'http-error'
