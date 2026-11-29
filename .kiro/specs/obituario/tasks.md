@@ -1,104 +1,148 @@
-# Obituario – Tasks
+# Implementation Plan: Obituario
+
+## Overview
 
 Legend: `[x]` = present on disk and covered by a passing gate. `[ ]` = missing or not verified.
 Phase A audit date: 2026-11-29. Evidence: `npm run verify` (167 tests, 81.33 % lines) and `npm run build`, both exit 0.
 
----
+Phases run in order: A (Core Scaffolding and Pure TypeScript Logic, verified), B (Public GitHub Integration, in progress), C (Candlelit UI), D (MCP Server and IDE Hook), E (Accessibility, README, Deployment). Tasks 1-13 are Phase A, task 14 is Phase B, task 15 is Phase C, task 16 is Phase D and task 17 is Phase E.
 
-## Phase A: Core Scaffolding and Pure TypeScript Logic — VERIFIED
+## Tasks
 
-### A-1 Project Scaffolding
-- [x] `package.json` (React 18, Vite 5, TypeScript, Vitest, fast-check, @types/node)
-- [x] `tsconfig.json` (strict mode, no project reference)
-- [x] `tsconfig.node.json` (typechecked explicitly by `npm run typecheck`)
-- [x] `vite.config.ts`
-- [x] `vitest.config.ts` with coverage thresholds (80 / 75 / 80 / 80)
-- [x] `.gitignore`
-- [x] `LICENSE` (MIT)
-- [x] `index.html`
+- [x] 1. Phase A, A-1 Project Scaffolding
+  - [x] 1.1 `package.json` (React 18, Vite 5, TypeScript, Vitest, fast-check, @types/node)
+  - [x] 1.2 `tsconfig.json` (strict mode, no project reference)
+  - [x] 1.3 `tsconfig.node.json` (typechecked explicitly by `npm run typecheck`)
+  - [x] 1.4 `vite.config.ts`
+  - [x] 1.5 `vitest.config.ts` with coverage thresholds (80 / 75 / 80 / 80)
+  - [x] 1.6 `.gitignore`
+  - [x] 1.7 `LICENSE` (MIT)
+  - [x] 1.8 `index.html`
 
-### A-2 Domain Models and Ports
-- [x] `src/core/models.ts`
-- [x] `src/core/ports.ts`
+- [x] 2. Phase A, A-2 Domain Models and Ports
+  - [x] 2.1 `src/core/models.ts`
+  - [x] 2.2 `src/core/ports.ts`
 
-### A-3 Exclusions
-- [x] `src/core/exclusions.ts`
-- [x] Tests: `describe('shouldExclude')` in `tests/unit/core.test.ts` (consolidated; no separate `exclusions.test.ts`)
+- [x] 3. Phase A, A-3 Exclusions
+  - [x] 3.1 `src/core/exclusions.ts`
+  - [x] 3.2 Tests: `describe('shouldExclude')` in `tests/unit/core.test.ts` (consolidated; no separate `exclusions.test.ts`)
 
-### A-4 Scanners
-- [x] `nodeScanner`, `pythonScanner`, `goScanner`, `rubyScanner`, `dotnetScanner`, `dockerScanner`, `actionsScanner`, `lambdaScanner`, `aiModelScanner` in `src/core/scanners/`
-- [x] `src/core/scanners/index.ts` (`runAllScanners`)
-- [x] Per-scanner tests: one `describe` per scanner in `tests/unit/core.test.ts` (consolidated)
-- [x] `tests/contracts/scanner.contract.ts` (20 tests; runs because its exact path is in the Vitest `include`)
+- [x] 4. Phase A, A-4 Scanners
+  - [x] 4.1 `nodeScanner`, `pythonScanner`, `goScanner`, `rubyScanner`, `dotnetScanner`, `dockerScanner`, `actionsScanner`, `lambdaScanner`, `aiModelScanner` in `src/core/scanners/`
+  - [x] 4.2 `src/core/scanners/index.ts` (`runAllScanners`)
+  - [x] 4.3 Per-scanner tests: one `describe` per scanner in `tests/unit/core.test.ts` (consolidated)
+  - [x] 4.4 `tests/contracts/scanner.contract.ts` (20 tests; runs because its exact path is in the Vitest `include`)
 
-### A-5 Merger
-- [x] `src/core/merger.ts`
-- [x] Tests: `describe('mergeArtifacts')` in `tests/unit/core.test.ts`, including a fast-check property
+- [x] 5. Phase A, A-5 Merger
+  - [x] 5.1 `src/core/merger.ts`
+  - [x] 5.2 Tests: `describe('mergeArtifacts')` in `tests/unit/core.test.ts`, including a fast-check property
 
-### A-6 EOL Evaluator
-- [x] `src/core/evaluator.ts` (dead / critical / endangered / alive / unknown, `noEolPlanned`, `deadWithUnknownDate`)
-- [x] Tests: `describe('evaluateEol')` and `describe('evaluateEol – deadWithUnknownDate')`, including a fast-check property
+- [x] 6. Phase A, A-6 EOL Evaluator
+  - [x] 6.1 `src/core/evaluator.ts` (dead / critical / endangered / alive / unknown, `noEolPlanned`, `deadWithUnknownDate`)
+  - [x] 6.2 Tests: `describe('evaluateEol')` and `describe('evaluateEol – deadWithUnknownDate')`, including a fast-check property
 
-### A-7 EOL Fetcher and provider data
-- [x] `src/core/eolFetcher.ts` (endoflife.date, per-product `sourceUrl`, `supportDate`)
-- [x] `src/core/aiModelCalendar.ts` (OpenAI, Anthropic, Google; AWS Lambda uses the live dataset)
-- [x] Tests: `describe('createEolFetcher')`, `describe('aiModelCalendar – lookupAiModel')`
+- [x] 7. Phase A, A-7 EOL Fetcher and provider data
+  - [x] 7.1 `src/core/eolFetcher.ts` (endoflife.date, per-product `sourceUrl`, `supportDate`)
+  - [x] 7.2 `src/core/aiModelCalendar.ts` (OpenAI, Anthropic, Google; AWS Lambda uses the live dataset)
+  - [x] 7.3 Tests: `describe('createEolFetcher')`, `describe('aiModelCalendar – lookupAiModel')`
 
-### A-8 Migration Plan Generator
-- [x] `src/core/migrationPlan.ts` (EARS)
-- [x] Tests: `describe('generateMigrationPlan')`
+- [x] 8. Phase A, A-8 Migration Plan Generator
+  - [x] 8.1 `src/core/migrationPlan.ts` (EARS)
+  - [x] 8.2 Tests: `describe('generateMigrationPlan')`
 
-### A-9 Hook Context
-- [x] `src/core/hookContext.ts` and `src/core/hookContextReader.ts`
-- [x] Tests: `describe('buildHookContext')`, `describe('readHookFilePath')`
-- [ ] `hookContext.ts` trimming fallback branches (lines 52-54, 58-59) are not exercised
+- [ ] 9. Phase A, A-9 Hook Context
+  - [x] 9.1 `src/core/hookContext.ts` and `src/core/hookContextReader.ts`
+  - [x] 9.2 Tests: `describe('buildHookContext')`, `describe('readHookFilePath')`
+  - [ ] 9.3 `hookContext.ts` trimming fallback branches (lines 52-54, 58-59) are not exercised
 
-### A-10 Orchestrator
-- [x] `src/core/orchestrator.ts` (`scanRepo`)
-- [x] `tests/integration/orchestrator.test.ts` (18 tests, mocked HTTP)
+- [x] 10. Phase A, A-10 Orchestrator
+  - [x] 10.1 `src/core/orchestrator.ts` (`scanRepo`)
+  - [x] 10.2 `tests/integration/orchestrator.test.ts` (18 tests, mocked HTTP)
 
-### A-11 Adapters (I/O injection defaults)
-- [x] `src/adapters/SystemClock.ts`, `FetchHttpClient.ts`, `NodeFileReader.ts` exist
-- [ ] Adapter tests: none at the end of Phase A (0 % coverage). Added in Phase B.
+- [ ] 11. Phase A, A-11 Adapters (I/O injection defaults)
+  - [x] 11.1 `src/adapters/SystemClock.ts`, `FetchHttpClient.ts`, `NodeFileReader.ts` exist
+  - [ ] 11.2 Adapter tests: none at the end of Phase A (0 % coverage). Added in Phase B.
 
-### A-12 Fixtures
-- [x] `tests/fixtures/sample-repo/` exists
-- [ ] No test reads `sample-repo` at the end of Phase A; the suites use in-memory fixtures. Wired up in Phase B.
-- [ ] `tests/fixtures/eol-responses/` was never created; HTTP stubs are inline in the tests
+- [ ] 12. Phase A, A-12 Fixtures
+  - [x] 12.1 `tests/fixtures/sample-repo/` exists
+  - [ ] 12.2 No test reads `sample-repo` at the end of Phase A; the suites use in-memory fixtures. Wired up in Phase B.
+  - [ ] 12.3 `tests/fixtures/eol-responses/` was never created; HTTP stubs are inline in the tests
 
-### A-13 Build / Verify scripts
-- [x] `dev`, `build`, `preview`, `typecheck`, `test`, `test:watch`, `test:coverage`, `verify`
+- [x] 13. Phase A, A-13 Build / Verify scripts
+  - [x] 13.1 `dev`, `build`, `preview`, `typecheck`, `test`, `test:watch`, `test:coverage`, `verify`
 
----
+- [ ] 14. Phase B: Public GitHub Integration (local gate green: 346 tests; CI on the fix pending)
+  - [x] 14.1 `src/core/githubUrl.ts` (strict URL parsing), tested in `tests/unit/githubUrl.test.ts`
+  - [x] 14.2 `src/core/archiveLimits.ts` and `src/core/archivePath.ts` (limits, typed errors, safe paths)
+  - [x] 14.3 `src/adapters/ZipFileReader.ts`, tested in `tests/unit/zipFileReader.test.ts`
+  - [x] 14.4 `src/adapters/GitHubArchiveLoader.ts`: zipball transport, Node only, because codeload.github.com does not grant browser CORS. Tested in `tests/integration/githubLoader.test.ts`
+  - [x] 14.5 Fixture-backed tests for the above, plus adapter and `sample-repo` tests in `tests/unit/adapters.test.ts`
+  - [x] 14.6 CI workflow and GitHub Pages workflow (both succeeded on `2e34ef0`)
+  - [x] 14.7 Repository https://github.com/Dictadoor/obituario and Pages https://dictadoor.github.io/obituario/ (placeholder page)
+  - [x] 14.8 `src/adapters/GitHubTreeLoader.ts`: browser transport (commit SHA, recursive tree, raw files pinned to the SHA, per-entry declared-size cap), tested in `tests/integration/githubTreeLoader.test.ts`; download filter `src/core/scanTargets.ts`, tested in `tests/unit/scanTargets.test.ts`
+  - [ ] 14.9 CI and Pages green on the pushed head that contains 14.8
+  - [ ] 14.10 Real-browser check of the tree transport against GitHub (needs the Phase C UI)
 
-## Phase B: Public GitHub Integration — IN PROGRESS
-- [ ] `src/core/githubUrl.ts` (strict URL parsing)
-- [ ] `src/core/archiveLimits.ts` (limits and typed errors)
-- [ ] `src/adapters/ZipFileReader.ts`
-- [ ] `src/adapters/GitHubArchiveLoader.ts` (CORS-safe browser fetch, no credentials, rate-limit handling)
-- [ ] Fixture-backed tests for the above, plus adapter and `sample-repo` tests
-- [ ] CI workflow and GitHub Pages workflow
-- [ ] Repository and Pages publication (only if `gh auth status` succeeds)
+- [ ] 15. Phase C: Candlelit UI
+  - [ ] 15.1 React app shell with Vite
+  - [ ] 15.2 English / Spanish i18n
+  - [ ] 15.3 CandlelitBroadsheet layout
+  - [ ] 15.4 FindingCard component
+  - [ ] 15.5 MigrationDialog component
+  - [ ] 15.6 API / ZIP / folder input controls
+  - [ ] 15.7 Bundled offline demo (fixture JSON import)
+  - [ ] 15.8 WCAG 2.1 AA colour contrast audit
+  - [ ] 15.9 CLI (`obituario scan <path|url>`)
 
-## Phase C: Candlelit UI
-- [ ] React app shell with Vite
-- [ ] English / Spanish i18n
-- [ ] CandlelitBroadsheet layout
-- [ ] FindingCard component
-- [ ] MigrationDialog component
-- [ ] API / ZIP / folder input controls
-- [ ] Bundled offline demo (fixture JSON import)
-- [ ] WCAG 2.1 AA colour contrast audit
-- [ ] CLI (`obituario scan <path|url>`)
+- [ ] 16. Phase D: MCP Server and IDE Hook
+  - [ ] 16.1 `src/mcp/server.ts` — stdio MCP server
+  - [ ] 16.2 `scan_repo`, `check_eol`, `check_text` tools
+  - [ ] 16.3 `.kiro/hooks/` PostFileSave hook
+  - [ ] 16.4 IDE evidence screenshots
 
-## Phase D: MCP Server and IDE Hook
-- [ ] `src/mcp/server.ts` — stdio MCP server
-- [ ] `scan_repo`, `check_eol`, `check_text` tools
-- [ ] `.kiro/hooks/` PostFileSave hook
-- [ ] IDE evidence screenshots
+- [ ] 17. Phase E: Accessibility, README, Deployment
+  - [ ] 17.1 README.md with usage and evidence
+  - [ ] 17.2 Deployment verification
+  - [ ] 17.3 axe-core automated accessibility tests
+  - [ ] 17.4 Judge materials
 
-## Phase E: Accessibility, README, Deployment
-- [ ] README.md with usage and evidence
-- [ ] Deployment verification
-- [ ] axe-core automated accessibility tests
-- [ ] Judge materials
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    {
+      "id": 0,
+      "tasks": [
+        "1.1", "1.2", "1.3", "1.4", "1.5", "1.6", "1.7", "1.8",
+        "2.1", "2.2", "3.1", "3.2", "4.1", "4.2", "4.3", "4.4",
+        "5.1", "5.2", "6.1", "6.2", "7.1", "7.2", "7.3", "8.1", "8.2",
+        "9.1", "9.2", "9.3", "10.1", "10.2", "11.1", "11.2",
+        "12.1", "12.2", "12.3", "13.1"
+      ]
+    },
+    {
+      "id": 1,
+      "tasks": ["14.1", "14.2", "14.3", "14.4", "14.5", "14.6", "14.7"]
+    },
+    {
+      "id": 2,
+      "tasks": ["15.1", "15.2", "15.3", "15.4", "15.5", "15.6", "15.7", "15.8", "15.9"]
+    },
+    {
+      "id": 3,
+      "tasks": ["16.1", "16.2", "16.3", "16.4"]
+    },
+    {
+      "id": 4,
+      "tasks": ["17.1", "17.2", "17.3", "17.4"]
+    }
+  ]
+}
+```
+
+## Notes
+
+- Phase A is verified except the items left unchecked above (9.3, 11.2, 12.2, 12.3). Tasks 11.2 and 12.2 are to be completed in Phase B (task 14.5).
+- Per-scanner and exclusion tests are consolidated in `tests/unit/core.test.ts`.
+- The browser transport (14.4) and the remaining Phase B items stay unchecked until the Phase B verification gate passes. Phases C to E stay unchecked.

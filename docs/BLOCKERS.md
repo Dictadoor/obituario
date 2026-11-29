@@ -1,40 +1,40 @@
 # Obituario – Blockers
 
 **Last updated**: 2026-11-29  
-**Phase**: A (core scaffolding and pure TypeScript logic)
+**Phase**: B (public GitHub and ZIP inputs)
 
-## Resolved in this session
+## Current blocker
 
-| ID | Was | Observed resolution |
-|----|-----|---------------------|
-| B1 | `npm install` held at the Kiro approval prompt (twice) | Approved. `npm install` exited 0: 161 packages added. `npm audit` reports 10 vulnerabilities (6 moderate, 1 high, 3 critical) in the dev dependency tree. Not triaged. |
-| B2 | Typecheck unverified | First run failed, then fixed (see below). `npm run typecheck` now exits 0 for `tsconfig.json` and `tsconfig.node.json`. |
-| B3 | Tests unverified | First run: 163 passed, 2 failed. Fixed. Now 165 of 165 pass in 3 files. Coverage 81.22 % lines against the 80 % gate. |
-| B4 | Build unverified | `npm run build` exits 0. Vite built `dist/index.html` and one 142.83 kB JS bundle. |
+| ID | Blocker | State |
+|----|---------|-------|
+| B5 | Gate for the local browser CORS fix | Local gate passed: `npm run verify` exit 0 with 9 test files and 346 of 346 tests; coverage 90.35 % statements and lines, 87.81 % branches, 97.56 % functions; `npm run build` with `VITE_BASE=/obituario/` exit 0. Every new test passed on its first run. Remaining: commit, push, and CI plus Pages success on the new head. Phase C has not started. |
 
-## Failures observed and corrected
+## Phase B, measured state
 
-1. **Unused `Location` import** (TS6196) in `pythonScanner.ts`, `rubyScanner.ts`, `lambdaScanner.ts`. Removed the import. No behaviour change.
-2. **Duplicated file** `tests/integration/orchestrator.test.ts` (612 lines, two copies; TS2300/TS2451/TS2393 errors). The second copy was the stale "static calendar" version. Rewrote the file with the single current copy. All 17 integration tests kept, including the Lambda HTTP-stub tests.
-3. **`tsconfig.node.json`** raised TS2304 and TS7016 inside `node_modules` type files. Added `skipLibCheck` and `types: ["node"]`, matching the main config.
-4. **`actionsScanner` missed `- uses:` steps** (2 test failures, same cause, each failed once). The regex `^\s*uses:` did not allow the YAML list prefix, so no action pin in a real workflow would have been detected. Changed to `^\s*(?:-\s+)?uses:`. Assertions unchanged.
+| Item | State |
+|------|-------|
+| Published head | `2e34ef0` on https://github.com/Dictadoor/obituario. CI run `46308675981` and Pages run `46308675945` both succeeded (confirmed by the owner). |
+| Pages | https://dictadoor.github.io/obituario/ returns HTTP 200 and serves only the placeholder. |
+| Published browser path | Broken by design error. codeload.github.com answers `Access-Control-Allow-Origin: https://render.githubusercontent.com` (owner measurement), so the zipball loader cannot run in a browser on our origin. The UI does not call it yet. |
+| Local fix | `GitHubTreeLoader` (commit SHA → recursive tree → raw files pinned to the SHA). Unverified, uncommitted. |
+| Unmeasured | CORS headers on `api.github.com` commits/trees endpoints and on `raw.githubusercontent.com`. No real-browser test. |
 
-5. **Lost source-citation assertion** (found in owner review). Removing the duplicated integration suite dropped `expect(finding?.eolInfo.sourceUrl).toContain('aws.amazon.com')`, and the HTTP-backed Lambda finding had no `sourceUrl` at all, because only the static calendar set one. `createEolFetcher` now attaches a `sourceUrl` to every result: the AWS Lambda runtime support policy page for `aws-lambda`, and `https://endoflife.date/<product>` otherwise. Unknown results carry none, so no citation is invented. The retained Lambda test now asserts the exact AWS URL on both `eolInfo.sourceUrl` and the migration plan, which is stricter than the original substring check. Two tests were added: a non-Lambda citation check in the integration suite and a fetcher unit test.
+## Corrections made in Phase B review
 
-No test failed three times. No existing assertion or threshold was changed.
+1. **Zipball CORS assumption.** The published loader comment claimed codeload allows anonymous cross-origin reads. Measurement showed it does not. The zipball loader is now documented as Node-only, and the browser uses the tree transport. No proxy.
+2. **Raw byte bound.** The first draft of the tree loader capped each raw download at `maxFileBytes` and checked the total only after every file was stored. Each body is now capped at its own tree-declared size while it is read and rejected at the first chunk past it. Because declared sizes were already checked against the total limit, this also bounds the total. The redundant after-the-fact sum was removed.
+   - Changed test: "fails when downloaded content exceeds the total limit" still asserts `uncompressed-too-large`. Its fixture declared 1 byte per file while serving 30, which only reached the total check through the old flawed path. It now declares honest sizes and also asserts that no raw request is made.
+   - That original understated fixture is now the regression "rejects a raw response larger than its tree-declared size", expecting `archive-too-large`. Added: oversize-but-under-`maxFileBytes` body, Content-Length above declared size, an endless stream that must be cancelled, and the exact-size boundary.
+3. **Concurrency guard.** A `NaN` concurrency would have produced zero workers and an empty result. It now falls back to the default, with a test.
 
-## Open items (not blocking Phase A gates)
+## Phase A (closed)
+
+Verified with 167 tests (81.33 % lines) and a clean build, then committed (`e680b9b`..`648c3d1`) and pushed. Failures fixed during A: unused imports, a duplicated integration file, `tsconfig.node.json` `skipLibCheck`, the `actionsScanner` `- uses:` regex, and the restored AWS source-URL assertion.
+
+## Open, not blocking
 
 | Item | Detail |
 |------|--------|
-| Adapters untested | `SystemClock.ts`, `FetchHttpClient.ts`, `NodeFileReader.ts` show 0 % coverage. The 80 % gate passes overall, but these three files have no tests. |
-| `hookContext.ts` branches | 50 % branch coverage; lines 52-54 and 58-59 (the trimming fallbacks) are not exercised. |
-| `tasks.md` | The `[x]` marks are still author-time marks. They have not been re-audited against these results. |
 | `npm audit` | 10 vulnerabilities in dev dependencies, not reviewed. |
-| Contract file naming | `scanner.contract.ts` does not match `*.test.ts`, so `vitest.config.ts` lists its exact path in `include`. |
-| Workspace approval | Not a Phase A gate. No Git repository, commit, push, GitHub repo, or Pages deployment exists for Obituario. |
-| Kiro evidence | No in-Kiro hook execution or MCP tool call has been observed. Both belong to Phase D. |
-
-## Phase gate
-
-Phase A verification gates (`verify`, `build`) pass after the source-URL correction. The owner's standing instruction is to proceed through A to E autonomously once each phase's evidence passes, so no separate sign-off is required. Phase B has not been started.
+| `hookContext.ts` | 50 % branch coverage. |
+| Kiro evidence | No in-Kiro hook run or MCP tool call yet (Phase D). |
