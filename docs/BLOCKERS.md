@@ -7,7 +7,8 @@
 
 | ID | Blocker | State |
 |----|---------|-------|
-| B5 | Gate for the local browser CORS fix | Local gate passed: `npm run verify` exit 0 with 9 test files and 346 of 346 tests; coverage 90.35 % statements and lines, 87.81 % branches, 97.56 % functions; `npm run build` with `VITE_BASE=/obituario/` exit 0. Every new test passed on its first run. Remaining: commit, push, and CI plus Pages success on the new head. Phase C has not started. |
+| B5 | Gate for the browser CORS fix | Resolved. Local: `npm run verify` exit 0, 9 test files, 346 of 346 tests, coverage 90.35 % statements and lines, 87.81 % branches, 97.56 % functions; `npm run build` with `VITE_BASE=/obituario/` exit 0; every new test passed on its first run. Published: commits `20f8069`, `32dc595`, `709e34b` pushed (`2e34ef0..709e34b`); CI run `46320470416` and Pages run `46320470395` both succeeded on `709e34b`. |
+| B6 | No real-browser run of the tree transport | Open, carried into Phase C. The Pages site still serves only the placeholder, so nothing in a browser calls the loader yet. The CORS headers of the commits, trees and raw endpoints have not been measured. |
 
 ## Phase B, measured state
 

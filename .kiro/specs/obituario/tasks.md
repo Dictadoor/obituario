@@ -80,7 +80,7 @@ Phases run in order: A (Core Scaffolding and Pure TypeScript Logic, verified), B
   - [x] 14.6 CI workflow and GitHub Pages workflow (both succeeded on `2e34ef0`)
   - [x] 14.7 Repository https://github.com/Dictadoor/obituario and Pages https://dictadoor.github.io/obituario/ (placeholder page)
   - [x] 14.8 `src/adapters/GitHubTreeLoader.ts`: browser transport (commit SHA, recursive tree, raw files pinned to the SHA, per-entry declared-size cap), tested in `tests/integration/githubTreeLoader.test.ts`; download filter `src/core/scanTargets.ts`, tested in `tests/unit/scanTargets.test.ts`
-  - [ ] 14.9 CI and Pages green on the pushed head that contains 14.8
+  - [x] 14.9 CI run `46320470416` and Pages run `46320470395` succeeded on `709e34b`, which contains 14.8
   - [ ] 14.10 Real-browser check of the tree transport against GitHub (needs the Phase C UI)
 
 - [ ] 15. Phase C: Candlelit UI

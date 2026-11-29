@@ -2,9 +2,9 @@
 
 Date: 2026-11-29
 
-Phases completed: A [x] B [ ] (initial B published; browser CORS fix local and unverified) C [ ] D [ ] E [ ]
+Phases completed: A [x] B [x] (gates green locally and in CI on `709e34b`; real-browser check carried into C) C [ ] D [ ] E [ ]
 
-## Published state (origin/main = `2e34ef0`)
+## First publication (origin/main was `2e34ef0`; see the CORS fix section for the current head)
 
 | Item | Evidence |
 | --- | --- |
@@ -21,9 +21,13 @@ Phases completed: A [x] B [ ] (initial B published; browser CORS fix local and u
 - Redirect target `codeload.github.com/...`: `200`, `Access-Control-Allow-Origin: https://render.githubusercontent.com` (measured by the owner; the Kiro attempt stopped at an approval prompt).
 - Consequence: the published zipball loader cannot work from a browser on our origin. It stays the Node transport (CLI, MCP, tests). The published commit's code comment claiming browser support was wrong.
 
-## The CORS fix: local gate passed, publication pending
+## The CORS fix: verified locally and in CI
 
-Local gate on the working tree: `npm run verify` exit 0, 9 test files, 346 of 346 tests, coverage 90.35 % statements and lines, 87.81 % branches, 97.56 % functions; `npm run build` with `VITE_BASE=/obituario/` exit 0. Every new test passed on its first run. Not yet confirmed: CI and Pages on the pushed head, and a real browser run against GitHub.
+Local gate: `npm run verify` exit 0, 9 test files, 346 of 346 tests, coverage 90.35 % statements and lines, 87.81 % branches, 97.56 % functions; `npm run build` with `VITE_BASE=/obituario/` exit 0. Every new test passed on its first run.
+
+Published: `20f8069` (shared helpers, zipball marked Node-only), `32dc595` (tree transport and tests), `709e34b` (docs), pushed as `2e34ef0..709e34b`. CI run `46320470416` and Pages run `46320470395` both succeeded on `709e34b`. The Pages HTTP status was not re-fetched for this head; the site still serves only the placeholder.
+
+Still unverified: a real browser run of the tree transport, and the CORS headers of the commits, trees and raw endpoints. Both need the Phase C UI.
 
 - `src/adapters/GitHubTreeLoader.ts`: browser transport. Resolves the ref to an immutable commit SHA, reads the recursive tree from `api.github.com`, rejects `truncated: true`, and downloads only scannable files from `raw.githubusercontent.com` pinned to that SHA. It never contacts codeload and uses no proxy. Credentials are omitted. Concurrency is bounded (default 6, clamped 1..16, non-finite falls back to 6). Each request has its own timeout. Errors are typed.
 - Per-file bound, corrected in review: each raw body is capped at its tree-declared size while it is read, and rejected at the first chunk past it. The first draft capped raw reads at `maxFileBytes` and summed the total only after storing every file.
@@ -53,4 +57,4 @@ Kiro IDE authored the specs, steering, scaffold, lifecycle core, scanners, adapt
 
 ## Next
 
-Run `npm run verify` and `npm run build` on the local CORS fix. If green, commit and push, then confirm CI and Pages on the new head. Phase C does not start before B is green.
+Phase B gates are green. Stopped before Phase C for the owner's review of the B gate. Phase C starts with the UI that calls `GitHubTreeLoader` in a browser, which closes the open real-browser check.
