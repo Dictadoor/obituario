@@ -1,0 +1,1118 @@
+/**
+ * Obituario – Phase A unit tests
+ *
+ * Covers: shouldExclude, mergeArtifacts, evaluateEol, buildHookContext,
+ *         generateMigrationPlan, createEolFetcher, representative scanner
+ *         file/line matches, aiModelCalendar lookups, hookContextReader,
+ *         and eolFetcher boolean-eol semantics.
+ *
+ * No network calls. All file content is declared inline as UTF-8 strings
+ * encoded to Uint8Array via TextEncoder.
+ *
+ * Mapping changes from review (see overnight-report.md §Mapping changes):
+ *   nodeScanner     product was "node"       → now "nodejs"  (endoflife.date slug)
+ *   lambdaScanner   product was e.g. "node"  → now "aws-lambda"
+ *                   cycle  was e.g. "18"     → now "nodejs18.x" (raw runtime ID)
+ *   evaluateEol     eol:false used to → unknown; now → alive (noEolPlanned=true)
+ */
+
+import { describe, it, expect } from 'vitest';
+import * as fc from 'fast-check';
+
+import { shouldExclude } from '../../src/core/exclusions.js';
+import { mergeArtifacts } from '../../src/core/merger.js';
+import { evaluateEol, CRITICAL_THRESHOLD_DAYS, ENDANGERED_THRESHOLD_DAYS } from '../../src/core/evaluator.js';
+import { buildHookContext } from '../../src/core/hookContext.js';
+import { generateMigrationPlan } from '../../src/core/migrationPlan.js';
+import { createEolFetcher } from '../../src/core/eolFetcher.js';
+import { lookupAiModel, AI_MODEL_CALENDAR } from '../../src/core/aiModelCalendar.js';
+import { readHookFilePath } from '../../src/core/hookContextReader.js';
+import { nodeScanner } from '../../src/core/scanners/nodeScanner.js';
+import { pythonScanner } from '../../src/core/scanners/pythonScanner.js';
+import { goScanner } from '../../src/core/scanners/goScanner.js';
+import { rubyScanner } from '../../src/core/scanners/rubyScanner.js';
+import { dotnetScanner } from '../../src/core/scanners/dotnetScanner.js';
+import { dockerScanner } from '../../src/core/scanners/dockerScanner.js';
+import { actionsScanner } from '../../src/core/scanners/actionsScanner.js';
+import { lambdaScanner } from '../../src/core/scanners/lambdaScanner.js';
+import { aiModelScanner } from '../../src/core/scanners/aiModelScanner.js';
+
+import type { Artifact, Finding, EolInfo, EolStatus } from '../../src/core/models.js';
+import type { FileEntry, HttpClient } from '../../src/core/ports.js';
+
+// ─── helpers ────────────────────────────────────────────────────────────────
+
+const enc = new TextEncoder();
+
+function textEntry(path: string, content: string): FileEntry {
+  const bytes = enc.encode(content);
+  return { path, size: bytes.length, read: async () => bytes };
+}
+
+function fixedClock(isoDate: string) {
+  return { now: () => new Date(isoDate) };
+}
+
+function stubFinding(
+  product: string,
+  cycle: string,
+  status: EolStatus,
+  file = 'src/index.ts',
+  line = 1,
+): Finding {
+  return {
+    artifact: {
+      ecosystem: 'nodejs',
+      product,
+      cycle,
+      locations: [{ file, line, raw: 'stub' }],
+    },
+    eolInfo: { eolDate: status === 'unknown' ? null : '2020-01-01' },
+    status,
+    daysUntilEol: status === 'unknown' ? null : -1000,
+    migrationPlan: '',
+  };
+}
+
+// ─── shouldExclude ──────────────────────────────────────────────────────────
+
+describe('shouldExclude', () => {
+  it('passes a normal source file', () => {
+    expect(shouldExclude('src/core/models.ts', 500)).toBe(false);
+  });
+
+  it('blocks files inside node_modules', () => {
+    expect(shouldExclude('node_modules/lodash/index.js', 100)).toBe(true);
+  });
+
+  it('blocks deeply nested node_modules', () => {
+    expect(shouldExclude('packages/app/node_modules/react/index.js', 100)).toBe(true);
+  });
+
+  it('blocks all excluded directory names', () => {
+    const dirs = ['.git', 'dist', 'build', '__pycache__', '.venv', 'vendor', 'coverage', '.nyc_output'];
+    for (const dir of dirs) {
+      expect(shouldExclude(`${dir}/something.js`, 100), `dir=${dir}`).toBe(true);
+    }
+  });
+
+  it('blocks all lockfiles', () => {
+    const locks = [
+      'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml',
+      'poetry.lock', 'Pipfile.lock', 'Gemfile.lock', 'go.sum',
+    ];
+    for (const f of locks) {
+      expect(shouldExclude(f, 100), `lockfile=${f}`).toBe(true);
+    }
+  });
+
+  it('blocks *.min.js and *.min.css', () => {
+    expect(shouldExclude('static/app.min.js', 100)).toBe(true);
+    expect(shouldExclude('static/style.min.css', 100)).toBe(true);
+  });
+
+  it('passes a non-minified .js file', () => {
+    expect(shouldExclude('src/index.js', 100)).toBe(false);
+  });
+
+  it('blocks files over 1 MB', () => {
+    expect(shouldExclude('data/huge.bin', 1_048_577)).toBe(true);
+  });
+
+  it('passes a file at exactly 1 MB', () => {
+    expect(shouldExclude('data/edge.bin', 1_048_576)).toBe(false);
+  });
+
+  it('blocks a file containing a null byte', () => {
+    const bytes = new Uint8Array([104, 101, 0, 108, 108, 111]); // "hel\0lo"
+    expect(shouldExclude('lib/native.so', 6, bytes)).toBe(true);
+  });
+
+  it('passes a file with no null bytes', () => {
+    const bytes = enc.encode('console.log("hi")');
+    expect(shouldExclude('src/hi.js', bytes.length, bytes)).toBe(false);
+  });
+
+  it('property – excluded dir always blocked', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom('node_modules', '.git', 'dist', 'build', '.venv', 'vendor', 'coverage'),
+        fc.string({ minLength: 1, maxLength: 20 }).filter(s => !s.includes('/')),
+        (dir, filename) => shouldExclude(`${dir}/${filename}`, 100) === true,
+      ),
+    );
+  });
+
+  it('property – oversized always blocked', () => {
+    fc.assert(
+      fc.property(
+        fc.string({ minLength: 1, maxLength: 30 }).filter(s => s.length > 0 && !s.includes('\0')),
+        fc.integer({ min: 1_048_577, max: 100_000_000 }),
+        (path, size) => shouldExclude(`src/${path}`, size) === true,
+      ),
+    );
+  });
+});
+
+// ─── mergeArtifacts ─────────────────────────────────────────────────────────
+
+describe('mergeArtifacts', () => {
+  it('leaves a single artifact unchanged', () => {
+    const a: Artifact = {
+      ecosystem: 'nodejs', product: 'nodejs', cycle: '20',
+      locations: [{ file: '.nvmrc', line: 1, raw: '20' }],
+    };
+    expect(mergeArtifacts([a])).toHaveLength(1);
+  });
+
+  it('merges two artifacts with the same key', () => {
+    const a: Artifact = {
+      ecosystem: 'nodejs', product: 'nodejs', cycle: '18',
+      locations: [{ file: '.nvmrc', line: 1, raw: '18' }],
+    };
+    const b: Artifact = {
+      ecosystem: 'nodejs', product: 'nodejs', cycle: '18',
+      locations: [{ file: 'package.json', line: 5, raw: '>=18' }],
+    };
+    const merged = mergeArtifacts([a, b]);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]?.locations).toHaveLength(2);
+  });
+
+  it('keeps different cycles separate', () => {
+    const a: Artifact = { ecosystem: 'nodejs', product: 'nodejs', cycle: '18', locations: [{ file: 'a', line: 1, raw: '' }] };
+    const b: Artifact = { ecosystem: 'nodejs', product: 'nodejs', cycle: '20', locations: [{ file: 'b', line: 1, raw: '' }] };
+    expect(mergeArtifacts([a, b])).toHaveLength(2);
+  });
+
+  it('de-duplicates identical (file, line) pairs', () => {
+    const loc = { file: '.nvmrc', line: 1, raw: '18' };
+    const a: Artifact = { ecosystem: 'nodejs', product: 'nodejs', cycle: '18', locations: [loc] };
+    const b: Artifact = { ecosystem: 'nodejs', product: 'nodejs', cycle: '18', locations: [loc] };
+    const merged = mergeArtifacts([a, b]);
+    expect(merged[0]?.locations).toHaveLength(1);
+  });
+
+  it('keeps different ecosystems separate even for same product/cycle', () => {
+    const a: Artifact = { ecosystem: 'nodejs', product: 'nodejs', cycle: '18', locations: [{ file: 'a', line: 1, raw: '' }] };
+    const b: Artifact = { ecosystem: 'docker', product: 'node', cycle: '18', locations: [{ file: 'b', line: 1, raw: '' }] };
+    expect(mergeArtifacts([a, b])).toHaveLength(2);
+  });
+
+  it('property – merge never increases artifact count', () => {
+    const ecosystems = ['nodejs', 'python', 'go', 'docker'] as const;
+    const artifactArb = fc.record({
+      ecosystem: fc.constantFrom(...ecosystems),
+      product: fc.constantFrom('nodejs', 'python', 'go'),
+      cycle: fc.constantFrom('18', '20', '3.11', '3.12', '1.21'),
+      locations: fc.array(
+        fc.record({
+          file: fc.constantFrom('a.txt', 'b.txt', 'c.txt'),
+          line: fc.integer({ min: 1, max: 10 }),
+          raw: fc.constant(''),
+        }),
+        { minLength: 1, maxLength: 3 },
+      ),
+    });
+    fc.assert(
+      fc.property(fc.array(artifactArb, { minLength: 0, maxLength: 20 }), (artifacts) =>
+        mergeArtifacts(artifacts).length <= artifacts.length,
+      ),
+    );
+  });
+
+  it('property – no locations are lost', () => {
+    const a: Artifact = {
+      ecosystem: 'python', product: 'python', cycle: '3.11',
+      locations: [{ file: 'x', line: 1, raw: '' }, { file: 'y', line: 2, raw: '' }],
+    };
+    const b: Artifact = {
+      ecosystem: 'python', product: 'python', cycle: '3.11',
+      locations: [{ file: 'z', line: 3, raw: '' }],
+    };
+    const merged = mergeArtifacts([a, b]);
+    expect(merged[0]?.locations).toHaveLength(3);
+  });
+});
+
+// ─── evaluateEol ────────────────────────────────────────────────────────────
+
+describe('evaluateEol', () => {
+  it('returns unknown when eolDate is null', () => {
+    const result = evaluateEol({ eolDate: null }, fixedClock('2026-01-01'));
+    expect(result.status).toBe('unknown');
+    expect(result.daysUntilEol).toBeNull();
+  });
+
+  it('returns unknown when eolDate is not parseable', () => {
+    const result = evaluateEol({ eolDate: 'not-a-date' }, fixedClock('2026-01-01'));
+    expect(result.status).toBe('unknown');
+  });
+
+  it('returns dead when eolDate is in the past', () => {
+    const result = evaluateEol({ eolDate: '2020-01-01' }, fixedClock('2026-01-01'));
+    expect(result.status).toBe('dead');
+    expect(result.daysUntilEol).toBeLessThan(0);
+  });
+
+  it('returns critical when exactly 0 days remain', () => {
+    const result = evaluateEol({ eolDate: '2026-06-01' }, fixedClock('2026-06-01'));
+    expect(result.status).toBe('critical');
+    expect(result.daysUntilEol).toBe(0);
+  });
+
+  it('returns critical when CRITICAL_THRESHOLD_DAYS remain', () => {
+    const clock = fixedClock('2026-01-01');
+    const eolDate = new Date('2026-01-01');
+    eolDate.setUTCDate(eolDate.getUTCDate() + CRITICAL_THRESHOLD_DAYS);
+    const result = evaluateEol({ eolDate: eolDate.toISOString().slice(0, 10) }, clock);
+    expect(result.status).toBe('critical');
+    expect(result.daysUntilEol).toBe(CRITICAL_THRESHOLD_DAYS);
+  });
+
+  it('returns endangered when CRITICAL_THRESHOLD_DAYS+1 remain', () => {
+    const clock = fixedClock('2026-01-01');
+    const eolDate = new Date('2026-01-01');
+    eolDate.setUTCDate(eolDate.getUTCDate() + CRITICAL_THRESHOLD_DAYS + 1);
+    const result = evaluateEol({ eolDate: eolDate.toISOString().slice(0, 10) }, clock);
+    expect(result.status).toBe('endangered');
+  });
+
+  it('returns endangered when ENDANGERED_THRESHOLD_DAYS remain', () => {
+    const clock = fixedClock('2026-01-01');
+    const eolDate = new Date('2026-01-01');
+    eolDate.setUTCDate(eolDate.getUTCDate() + ENDANGERED_THRESHOLD_DAYS);
+    const result = evaluateEol({ eolDate: eolDate.toISOString().slice(0, 10) }, clock);
+    expect(result.status).toBe('endangered');
+  });
+
+  it('returns alive when ENDANGERED_THRESHOLD_DAYS+1 remain', () => {
+    const clock = fixedClock('2026-01-01');
+    const eolDate = new Date('2026-01-01');
+    eolDate.setUTCDate(eolDate.getUTCDate() + ENDANGERED_THRESHOLD_DAYS + 1);
+    const result = evaluateEol({ eolDate: eolDate.toISOString().slice(0, 10) }, clock);
+    expect(result.status).toBe('alive');
+  });
+
+  it('uses UTC midnight so timezone does not shift the day boundary', () => {
+    const result = evaluateEol(
+      { eolDate: '2027-03-15' },
+      { now: () => new Date('2027-03-14T23:59:59Z') },
+    );
+    expect(result.daysUntilEol).toBe(1);
+  });
+
+  /**
+   * NEW: noEolPlanned=true means the provider explicitly confirmed no EOL.
+   * Previously eol:false from endoflife.date mapped to unknown (eolDate=null).
+   * Now it sets noEolPlanned=true and evaluateEol returns alive with null days.
+   * Rationale: "no EOL planned" is meaningfully different from "data absent".
+   */
+  it('returns alive when noEolPlanned is true (provider confirmed no EOL)', () => {
+    const result = evaluateEol({ eolDate: null, noEolPlanned: true }, fixedClock('2026-01-01'));
+    expect(result.status).toBe('alive');
+    expect(result.daysUntilEol).toBeNull();
+  });
+
+  it('noEolPlanned overrides eolDate when both present', () => {
+    // Defensive: if somehow both are set, noEolPlanned wins
+    const result = evaluateEol({ eolDate: '2020-01-01', noEolPlanned: true }, fixedClock('2026-01-01'));
+    expect(result.status).toBe('alive');
+  });
+
+  it('property – daysUntilEol sign is consistent with status', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: -3000, max: 3000 }),
+        (offsetDays) => {
+          const today = new Date('2026-06-01');
+          const eolDate = new Date(today);
+          eolDate.setUTCDate(eolDate.getUTCDate() + offsetDays);
+          const { status, daysUntilEol } = evaluateEol(
+            { eolDate: eolDate.toISOString().slice(0, 10) },
+            { now: () => today },
+          );
+          if (status === 'dead') return daysUntilEol !== null && daysUntilEol < 0;
+          if (status === 'critical') return daysUntilEol !== null && daysUntilEol >= 0 && daysUntilEol <= CRITICAL_THRESHOLD_DAYS;
+          if (status === 'endangered') return daysUntilEol !== null && daysUntilEol > CRITICAL_THRESHOLD_DAYS && daysUntilEol <= ENDANGERED_THRESHOLD_DAYS;
+          if (status === 'alive') return daysUntilEol !== null && daysUntilEol > ENDANGERED_THRESHOLD_DAYS;
+          return true;
+        },
+      ),
+    );
+  });
+});
+
+// ─── buildHookContext ────────────────────────────────────────────────────────
+
+describe('buildHookContext', () => {
+  it('returns valid JSON', () => {
+    expect(() => JSON.parse(buildHookContext([]))).not.toThrow();
+  });
+
+  it('returns empty top when no dead/critical findings', () => {
+    const findings = [stubFinding('nodejs', '20', 'alive'), stubFinding('python', '3.12', 'unknown')];
+    const payload = JSON.parse(buildHookContext(findings));
+    expect(payload.dead).toBe(0);
+    expect(payload.critical).toBe(0);
+    expect(payload.top).toHaveLength(0);
+  });
+
+  it('counts dead and critical separately', () => {
+    const findings = [
+      stubFinding('nodejs', '16', 'dead'),
+      stubFinding('python', '3.6', 'dead'),
+      stubFinding('ruby', '2.7', 'critical'),
+    ];
+    const payload = JSON.parse(buildHookContext(findings));
+    expect(payload.dead).toBe(2);
+    expect(payload.critical).toBe(1);
+  });
+
+  it('top entries carry product, cycle and file:line', () => {
+    const findings = [stubFinding('nodejs', '16', 'dead', 'package.json', 5)];
+    const payload = JSON.parse(buildHookContext(findings));
+    expect(payload.top[0]).toMatchObject({ p: 'nodejs', c: '16', f: 'package.json:5' });
+  });
+
+  it('caps top at 3 entries', () => {
+    const findings = Array.from({ length: 10 }, (_, i) => stubFinding(`pkg${i}`, '1', 'dead'));
+    const payload = JSON.parse(buildHookContext(findings));
+    expect(payload.top.length).toBeLessThanOrEqual(3);
+  });
+
+  it('result is always ≤ 512 characters', () => {
+    const findings = Array.from({ length: 20 }, (_, i) =>
+      stubFinding(`very-long-product-name-number-${i}`, `cycle-${i}`, 'dead', `src/file-${i}.ts`, i + 1),
+    );
+    expect(buildHookContext(findings).length).toBeLessThanOrEqual(512);
+  });
+});
+
+// ─── generateMigrationPlan ───────────────────────────────────────────────────
+
+describe('generateMigrationPlan', () => {
+  const baseEolInfo: EolInfo = { eolDate: '2020-01-01', latestRelease: '20.11.1' };
+
+  it('dead plan contains WHEN and SHALL', () => {
+    const plan = generateMigrationPlan({ product: 'nodejs', cycle: '16', status: 'dead', eolInfo: baseEolInfo });
+    expect(plan).toMatch(/WHEN/);
+    expect(plan).toMatch(/SHALL/);
+    expect(plan).toMatch(/2020-01-01/);
+  });
+
+  it('critical plan contains WHEN and SHALL', () => {
+    const plan = generateMigrationPlan({ product: 'nodejs', cycle: '18', status: 'critical', eolInfo: { eolDate: '2026-09-01' } });
+    expect(plan).toMatch(/WHEN/);
+    expect(plan).toMatch(/SHALL/);
+  });
+
+  it('endangered plan contains WHERE and SHALL', () => {
+    const plan = generateMigrationPlan({ product: 'python', cycle: '3.9', status: 'endangered', eolInfo: { eolDate: '2027-01-01' } });
+    expect(plan).toMatch(/WHERE/);
+    expect(plan).toMatch(/SHALL/);
+  });
+
+  it('alive plan contains WHERE and SHALL', () => {
+    const plan = generateMigrationPlan({ product: 'go', cycle: '1.22', status: 'alive', eolInfo: { eolDate: '2028-01-01' } });
+    expect(plan).toMatch(/WHERE/);
+    expect(plan).toMatch(/SHALL/);
+  });
+
+  it('unknown plan contains WHERE and SHALL', () => {
+    const plan = generateMigrationPlan({ product: 'ruby', cycle: '3.2', status: 'unknown', eolInfo: { eolDate: null } });
+    expect(plan).toMatch(/WHERE/);
+    expect(plan).toMatch(/SHALL/);
+  });
+
+  it('uses latestRelease when provided', () => {
+    const plan = generateMigrationPlan({ product: 'nodejs', cycle: '16', status: 'dead', eolInfo: { eolDate: '2020-01-01', latestRelease: '20.11.1' } });
+    expect(plan).toContain('20.11.1');
+  });
+
+  it('falls back gracefully when latestRelease is absent', () => {
+    const plan = generateMigrationPlan({ product: 'nodejs', cycle: '16', status: 'dead', eolInfo: { eolDate: '2020-01-01' } });
+    expect(plan).toContain('latest stable release');
+  });
+
+  it('includes sourceUrl when present in eolInfo', () => {
+    const plan = generateMigrationPlan({
+      product: 'aws-lambda', cycle: 'nodejs18.x', status: 'dead',
+      eolInfo: { eolDate: '2025-09-30', sourceUrl: 'https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html' },
+    });
+    expect(plan).toContain('docs.aws.amazon.com');
+  });
+
+  it('property – every status yields a non-empty EARS plan', () => {
+    const statuses: EolStatus[] = ['dead', 'critical', 'endangered', 'alive', 'unknown'];
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...statuses),
+        fc.string({ minLength: 1, maxLength: 10 }),
+        fc.string({ minLength: 1, maxLength: 6 }),
+        (status, product, cycle) => {
+          const plan = generateMigrationPlan({
+            product, cycle, status,
+            eolInfo: { eolDate: status === 'unknown' ? null : '2025-01-01' },
+          });
+          return plan.length > 0 && plan.includes('SHALL');
+        },
+      ),
+    );
+  });
+});
+
+// ─── createEolFetcher ────────────────────────────────────────────────────────
+
+describe('createEolFetcher', () => {
+  function makeHttpStub(responses: Record<string, unknown>): HttpClient {
+    return {
+      get: async (url: string) => {
+        const key = Object.keys(responses).find(k => url.includes(k));
+        const body = key ? responses[key] : null;
+        return { ok: body !== null, status: body !== null ? 200 : 404, json: async () => body };
+      },
+    };
+  }
+
+  it('returns EolInfo for a known product/cycle', async () => {
+    const http = makeHttpStub({ 'nodejs/18.json': { eol: '2025-04-30', latest: '18.20.0', lts: true } });
+    const fetch = createEolFetcher(http);
+    const info = await fetch('nodejs', '18');
+    expect(info?.eolDate).toBe('2025-04-30');
+    expect(info?.latestRelease).toBe('18.20.0');
+    expect(info?.lts).toBe(true);
+  });
+
+  it('attaches the AWS runtime policy URL for aws-lambda and the endoflife.date page otherwise', async () => {
+    const http = makeHttpStub({
+      'aws-lambda/nodejs18.x.json': { eol: '2025-09-30', support: '2025-09-30' },
+      'nodejs/20.json': { eol: '2026-04-30' },
+    });
+    const fetch = createEolFetcher(http);
+    const lambda = await fetch('aws-lambda', 'nodejs18.x');
+    expect(lambda?.sourceUrl).toBe('https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html');
+    expect(lambda?.supportDate).toBe('2025-09-30');
+    const node = await fetch('nodejs', '20');
+    expect(node?.sourceUrl).toBe('https://endoflife.date/nodejs');
+  });
+
+  it('returns null for a 404 (unknown product/cycle)', async () => {
+    const fetch = createEolFetcher(makeHttpStub({}));
+    expect(await fetch('nonexistent-product', '99')).toBeNull();
+  });
+
+  it('caches: second call does not issue a second HTTP request', async () => {
+    let callCount = 0;
+    const http: HttpClient = {
+      get: async () => { callCount++; return { ok: true, status: 200, json: async () => ({ eol: '2025-04-30' }) }; },
+    };
+    const fetch = createEolFetcher(http);
+    await fetch('nodejs', '18');
+    await fetch('nodejs', '18');
+    expect(callCount).toBe(1);
+  });
+
+  /**
+   * NEW: eol:false → noEolPlanned=true, eolDate=null.
+   * Old behaviour returned { eolDate: null } (indistinguishable from unknown).
+   * New behaviour sets noEolPlanned so evaluateEol returns 'alive' not 'unknown'.
+   */
+  it('eol:false → noEolPlanned=true and eolDate=null', async () => {
+    const http = makeHttpStub({ 'nodejs/22.json': { eol: false, latest: '22.0.0' } });
+    const fetch = createEolFetcher(http);
+    const info = await fetch('nodejs', '22');
+    expect(info?.eolDate).toBeNull();
+    expect(info?.noEolPlanned).toBe(true);
+  });
+
+  /**
+   * NEW: eol:true → EOL occurred, exact date not recorded.
+   * deadWithUnknownDate=true is set; evaluateEol returns 'dead' with null days.
+   * Distinct from eol:false (alive) and from 404/null result (unknown).
+   */
+  it('eol:true → deadWithUnknownDate=true, eolDate=null, noEolPlanned absent', async () => {
+    const http: HttpClient = {
+      get: async () => ({ ok: true, status: 200, json: async () => ({ eol: true, latest: '20.0.0' }) }),
+    };
+    const fetch = createEolFetcher(http);
+    const info = await fetch('some-product', '1');
+    expect(info).not.toBeNull();
+    expect(info?.eolDate).toBeNull();
+    expect(info?.noEolPlanned).toBeUndefined();
+    // deadWithUnknownDate is the new field that evaluator reads to return 'dead'
+    expect((info as { deadWithUnknownDate?: boolean })?.deadWithUnknownDate).toBe(true);
+  });
+
+  it('returns null when response body is not an object with eol', async () => {
+    const http: HttpClient = {
+      get: async () => ({ ok: true, status: 200, json: async () => 'not-an-object' }),
+    };
+    const fetch = createEolFetcher(http);
+    expect(await fetch('weird', '1')).toBeNull();
+  });
+});
+
+// ─── aiModelCalendar lookups ─────────────────────────────────────────────────
+
+describe('aiModelCalendar – lookupAiModel', () => {
+  /**
+   * Authoritative examples from the review brief.
+   * Dates come from the sources listed in aiModelCalendar.ts; never estimated.
+   */
+  it('text-davinci-003 retired 2024-01-04 (OpenAI deprecations page)', () => {
+    const entry = lookupAiModel('openai', 'text-davinci-003');
+    expect(entry).not.toBeNull();
+    expect(entry?.eolDate).toBe('2024-01-04');
+    expect(entry?.sourceUrl).toContain('openai.com');
+  });
+
+  it('claude-instant-1.2 retired 2024-11-06 (Anthropic deprecations page)', () => {
+    const entry = lookupAiModel('anthropic', 'claude-instant-1.2');
+    expect(entry).not.toBeNull();
+    expect(entry?.eolDate).toBe('2024-11-06');
+    expect(entry?.sourceUrl).toContain('anthropic.com');
+  });
+
+  it('gemini-2.0-flash deprecated 2026-06-01 (Google AI Studio / Gemini docs)', () => {
+    const entry = lookupAiModel('google-gemini', 'gemini-2.0-flash');
+    expect(entry).not.toBeNull();
+    expect(entry?.eolDate).toBe('2026-06-01');
+    expect(entry?.sourceUrl).toContain('google.dev');
+  });
+
+  it('aws-lambda lookups return null — Lambda runtimes use endoflife.date HTTP, not this calendar', () => {
+    // AWS Lambda runtime rows were removed from the static calendar.
+    // The orchestrator routes ecosystem "aws-lambda" through eolFetcher (HTTP).
+    // lookupAiModel must return null for any aws-lambda key so the orchestrator
+    // falls through to the HTTP path.
+    expect(lookupAiModel('aws-lambda', 'nodejs18.x')).toBeNull();
+    expect(lookupAiModel('aws-lambda', 'nodejs22.x')).toBeNull();
+    expect(lookupAiModel('aws-lambda', 'python3.11')).toBeNull();
+  });
+
+  it('latestRelease is a supported successor, not the retiring cycle (OpenAI)', () => {
+    // text-davinci-003 retires; latestRelease must not be "text-davinci-003"
+    const entryDavinci = lookupAiModel('openai', 'text-davinci-003');
+    expect(entryDavinci?.latestRelease).not.toBe('text-davinci-003');
+    expect(entryDavinci?.latestRelease).toBe('gpt-3.5-turbo');
+  });
+
+  it('unknown model returns null', () => {
+    expect(lookupAiModel('openai', 'gpt-99-made-up')).toBeNull();
+    expect(lookupAiModel('unknown-provider', 'some-model')).toBeNull();
+  });
+
+  it('every calendar entry has a non-empty sourceUrl', () => {
+    // Ensure no entry was added without a source citation.
+    // Uses the named ESM import — no require() needed.
+    for (const [key, entry] of Object.entries(AI_MODEL_CALENDAR)) {
+      expect(entry.sourceUrl, `missing sourceUrl on ${key}`).toBeTruthy();
+    }
+  });
+});
+
+// ─── readHookFilePath ─────────────────────────────────────────────────────────
+
+describe('readHookFilePath', () => {
+  it('reads file_path (snake_case)', () => {
+    expect(readHookFilePath('{"file_path":"/src/app.ts"}')).toBe('/src/app.ts');
+  });
+
+  it('reads filePath (camelCase)', () => {
+    expect(readHookFilePath('{"filePath":"/src/app.ts"}')).toBe('/src/app.ts');
+  });
+
+  it('reads path (short form)', () => {
+    expect(readHookFilePath('{"path":"/src/app.ts"}')).toBe('/src/app.ts');
+  });
+
+  it('reads file (Kiro minimal form)', () => {
+    expect(readHookFilePath('{"file":"/src/app.ts"}')).toBe('/src/app.ts');
+  });
+
+  it('reads from nested event wrapper', () => {
+    expect(readHookFilePath('{"event":{"file_path":"/src/app.ts"}}')).toBe('/src/app.ts');
+  });
+
+  it('reads from nested payload wrapper', () => {
+    expect(readHookFilePath('{"payload":{"filePath":"/src/app.ts"}}')).toBe('/src/app.ts');
+  });
+
+  it('reads from nested data wrapper', () => {
+    expect(readHookFilePath('{"data":{"path":"/src/app.ts"}}')).toBe('/src/app.ts');
+  });
+
+  it('reads a bare string JSON', () => {
+    expect(readHookFilePath('"/src/app.ts"')).toBe('/src/app.ts');
+  });
+
+  it('returns null for invalid JSON', () => {
+    expect(readHookFilePath('not-json')).toBeNull();
+  });
+
+  it('returns null for empty string value', () => {
+    expect(readHookFilePath('{"file_path":""}')).toBeNull();
+  });
+
+  it('returns null when no known path key is present', () => {
+    expect(readHookFilePath('{"other":"value"}')).toBeNull();
+  });
+
+  it('returns null for a JSON array', () => {
+    expect(readHookFilePath('["/src/app.ts"]')).toBeNull();
+  });
+});
+
+// ─── Scanner: nodeScanner ────────────────────────────────────────────────────
+// MAPPING CHANGE: product was "node" (Docker Hub name), now "nodejs" (endoflife.date slug)
+
+describe('nodeScanner', () => {
+  it('detects version from .nvmrc – product is now "nodejs" (endoflife.date slug)', async () => {
+    const files = [textEntry('.nvmrc', '18.20.0\n')];
+    const artifacts = await nodeScanner(files);
+    expect(artifacts).toHaveLength(1);
+    expect(artifacts[0]?.ecosystem).toBe('nodejs');
+    // CHANGED from "node": product is now the endoflife.date slug "nodejs"
+    expect(artifacts[0]?.product).toBe('nodejs');
+    expect(artifacts[0]?.cycle).toBe('18');
+    expect(artifacts[0]?.locations[0]?.line).toBe(1);
+  });
+
+  it('handles CRLF line endings in .nvmrc', async () => {
+    // Old code split on literal '\n' in template strings, which could miss \r\n
+    const bytes = enc.encode('20.11.0\r\n');
+    const file: FileEntry = { path: '.nvmrc', size: bytes.length, read: async () => bytes };
+    const [a] = await nodeScanner([file]);
+    expect(a?.cycle).toBe('20');
+  });
+
+  it('detects version from .node-version', async () => {
+    const files = [textEntry('.node-version', '20.11.0')];
+    const [a] = await nodeScanner(files);
+    expect(a?.cycle).toBe('20');
+    expect(a?.product).toBe('nodejs');
+  });
+
+  it('skips lts/iron alias in .nvmrc', async () => {
+    expect(await nodeScanner([textEntry('.nvmrc', 'lts/iron')])).toHaveLength(0);
+  });
+
+  it('detects engines.node in package.json with correct line number', async () => {
+    const content = JSON.stringify({ name: 'my-app', engines: { node: '>=16.0.0' } }, null, 2);
+    const lines = content.split('\n');
+    const expectedLine = lines.findIndex(l => /"node"\s*:/.test(l)) + 1;
+    const [a] = await nodeScanner([textEntry('package.json', content)]);
+    expect(a?.cycle).toBe('16');
+    expect(a?.locations[0]?.line).toBe(expectedLine);
+    expect(a?.product).toBe('nodejs');
+  });
+
+  it('strips semver range prefix from engines.node', async () => {
+    const pkg = JSON.stringify({ engines: { node: '^20.0.0' } }, null, 2);
+    const [a] = await nodeScanner([textEntry('package.json', pkg)]);
+    expect(a?.cycle).toBe('20');
+  });
+
+  it('ignores package.json without engines', async () => {
+    expect(await nodeScanner([textEntry('package.json', '{"name":"no-engines"}')])).toHaveLength(0);
+  });
+
+  it('does not crash when engines is null in package.json', async () => {
+    // Regression: engines:null caused a TypeError before the null-guard was added
+    const pkg = JSON.stringify({ name: 'app', engines: null });
+    await expect(nodeScanner([textEntry('package.json', pkg)])).resolves.toHaveLength(0);
+  });
+
+  it('does not crash on malformed package.json', async () => {
+    await expect(nodeScanner([textEntry('package.json', 'not json')])).resolves.toHaveLength(0);
+  });
+});
+
+// ─── Scanner: pythonScanner ──────────────────────────────────────────────────
+
+describe('pythonScanner', () => {
+  it('detects from .python-version', async () => {
+    const [a] = await pythonScanner([textEntry('.python-version', '3.11.4\n')]);
+    expect(a?.ecosystem).toBe('python');
+    expect(a?.cycle).toBe('3.11');
+    expect(a?.locations[0]?.line).toBe(1);
+  });
+
+  it('detects from Pipfile python_version on correct line', async () => {
+    const content = '[source]\nurl = "https://pypi.org/simple"\n[requires]\npython_version = "3.10"\n';
+    const [a] = await pythonScanner([textEntry('Pipfile', content)]);
+    expect(a?.cycle).toBe('3.10');
+    expect(a?.locations[0]?.line).toBe(4);
+  });
+
+  it('detects from pyproject.toml requires-python', async () => {
+    const content = '[build-system]\n[project]\nrequires-python = ">=3.11"\n';
+    const [a] = await pythonScanner([textEntry('pyproject.toml', content)]);
+    expect(a?.cycle).toBe('3.11');
+    expect(a?.locations[0]?.line).toBe(3);
+  });
+
+  it('detects from runtime.txt Heroku style', async () => {
+    const [a] = await pythonScanner([textEntry('runtime.txt', 'python-3.9.18\n')]);
+    expect(a?.cycle).toBe('3.9');
+    expect(a?.locations[0]?.line).toBe(1);
+  });
+});
+
+// ─── Scanner: goScanner ──────────────────────────────────────────────────────
+
+describe('goScanner', () => {
+  it('detects go version from go.mod on correct line', async () => {
+    const content = 'module example.com/app\n\ngo 1.21\n\nrequire (\n\tgithub.com/gin-gonic/gin v1.9.1\n)\n';
+    const [a] = await goScanner([textEntry('go.mod', content)]);
+    expect(a?.ecosystem).toBe('go');
+    expect(a?.cycle).toBe('1.21');
+    expect(a?.locations[0]?.line).toBe(3);
+  });
+
+  it('normalises go 1.22.3 to cycle 1.22', async () => {
+    const [a] = await goScanner([textEntry('go.mod', 'module m\n\ngo 1.22.3\n')]);
+    expect(a?.cycle).toBe('1.22');
+  });
+
+  it('ignores non-go.mod files', async () => {
+    expect(await goScanner([textEntry('go.sum', 'some content\n')])).toHaveLength(0);
+  });
+});
+
+// ─── Scanner: dockerScanner ───────────────────────────────────────────────────
+// Docker image product names ("node", "python", "ubuntu") are Docker Hub names,
+// kept as-is. They look up against endoflife.date slugs which happen to match.
+
+describe('dockerScanner', () => {
+  it('detects FROM with tag – product is Docker Hub name "node"', async () => {
+    const [a] = await dockerScanner([textEntry('Dockerfile', 'FROM node:18-alpine\nWORKDIR /app\n')]);
+    expect(a?.ecosystem).toBe('docker');
+    // Docker Hub image name "node" is intentionally different from nodeScanner's "nodejs"
+    expect(a?.product).toBe('node');
+    expect(a?.cycle).toBe('18');
+    expect(a?.locations[0]?.line).toBe(1);
+  });
+
+  it('detects multi-stage FROM with correct lines', async () => {
+    const content = 'FROM node:18-alpine AS builder\nFROM ubuntu:22.04\n';
+    const artifacts = await dockerScanner([textEntry('Dockerfile', content)]);
+    expect(artifacts).toHaveLength(2);
+    expect(artifacts[0]?.locations[0]?.line).toBe(1);
+    expect(artifacts[1]?.locations[0]?.line).toBe(2);
+  });
+
+  it('skips FROM scratch', async () => {
+    expect(await dockerScanner([textEntry('Dockerfile', 'FROM scratch\n')])).toHaveLength(0);
+  });
+
+  it('skips FROM with :latest tag', async () => {
+    expect(await dockerScanner([textEntry('Dockerfile', 'FROM node:latest\n')])).toHaveLength(0);
+  });
+
+  it('detects image: in docker-compose.yml', async () => {
+    const content = 'services:\n  api:\n    image: python:3.11-slim\n';
+    const [a] = await dockerScanner([textEntry('docker-compose.yml', content)]);
+    expect(a?.product).toBe('python');
+    expect(a?.cycle).toBe('3.11');
+    expect(a?.locations[0]?.line).toBe(3);
+  });
+});
+
+// ─── Scanner: actionsScanner ──────────────────────────────────────────────────
+
+describe('actionsScanner', () => {
+  it('detects runs-on ubuntu label', async () => {
+    const content = 'jobs:\n  test:\n    runs-on: ubuntu-22.04\n';
+    const [a] = await actionsScanner([textEntry('.github/workflows/ci.yml', content)]);
+    expect(a?.ecosystem).toBe('github-actions');
+    expect(a?.product).toBe('ubuntu');
+    expect(a?.cycle).toBe('22.04');
+    expect(a?.locations[0]?.line).toBe(3);
+  });
+
+  it('detects uses: action pin', async () => {
+    const content = 'steps:\n  - uses: actions/checkout@v3\n';
+    const artifacts = await actionsScanner([textEntry('.github/workflows/ci.yml', content)]);
+    const action = artifacts.find(a => a.product === 'actions/checkout');
+    expect(action?.cycle).toBe('3');
+    expect(action?.locations[0]?.line).toBe(2);
+  });
+
+  it('ignores files outside .github/workflows/', async () => {
+    expect(await actionsScanner([textEntry('ci.yml', 'runs-on: ubuntu-22.04\n')])).toHaveLength(0);
+  });
+
+  it('ignores ubuntu-latest (no fixed EOL)', async () => {
+    const artifacts = await actionsScanner([textEntry('.github/workflows/ci.yml', '    runs-on: ubuntu-latest\n')]);
+    expect(artifacts.filter(a => a.product === 'ubuntu')).toHaveLength(0);
+  });
+});
+
+// ─── Scanner: lambdaScanner ───────────────────────────────────────────────────
+// MAPPING CHANGE: product was language name (e.g. "node"), now "aws-lambda".
+// Cycle was language version (e.g. "18"), now raw runtime ID ("nodejs18.x").
+// Rationale: AWS Lambda support windows differ from language EOL windows;
+// they are tracked separately via the AI model calendar.
+
+describe('lambdaScanner', () => {
+  it('SAM template.yaml – product="aws-lambda", cycle=raw runtime ID', async () => {
+    const content = 'Resources:\n  Fn:\n    Type: AWS::Serverless::Function\n    Properties:\n      Runtime: nodejs18.x\n';
+    const [a] = await lambdaScanner([textEntry('template.yaml', content)]);
+    expect(a?.ecosystem).toBe('aws-lambda');
+    // CHANGED: was product="node", cycle="18"; now product="aws-lambda", cycle="nodejs18.x"
+    expect(a?.product).toBe('aws-lambda');
+    expect(a?.cycle).toBe('nodejs18.x');
+    expect(a?.locations[0]?.line).toBe(5);
+  });
+
+  it('serverless.yml – product="aws-lambda", cycle=raw runtime ID', async () => {
+    const content = 'provider:\n  name: aws\n  runtime: python3.11\n';
+    const [a] = await lambdaScanner([textEntry('serverless.yml', content)]);
+    // CHANGED: was product="python", cycle="3.11"
+    expect(a?.product).toBe('aws-lambda');
+    expect(a?.cycle).toBe('python3.11');
+  });
+
+  it('Terraform .tf – product="aws-lambda", cycle=raw runtime ID', async () => {
+    const content = 'resource "aws_lambda_function" "api" {\n  runtime = "nodejs20.x"\n}\n';
+    const [a] = await lambdaScanner([textEntry('main.tf', content)]);
+    // CHANGED: was product="node", cycle="20"
+    expect(a?.product).toBe('aws-lambda');
+    expect(a?.cycle).toBe('nodejs20.x');
+    expect(a?.locations[0]?.line).toBe(2);
+  });
+
+  it('CDK Runtime.NODEJS_18_X – product="aws-lambda", cycle="nodejs18.x"', async () => {
+    const content = 'const fn = new lambda.Function(this, \'Fn\', {\n  runtime: lambda.Runtime.NODEJS_18_X,\n});\n';
+    const [a] = await lambdaScanner([textEntry('lib/stack.ts', content)]);
+    // CHANGED: was product="node", cycle="18"
+    expect(a?.product).toBe('aws-lambda');
+    expect(a?.cycle).toBe('nodejs18.x');
+  });
+
+  it('provided.al2 – product="aws-lambda", cycle="provided.al2"', async () => {
+    const content = '      Runtime: provided.al2\n';
+    const [a] = await lambdaScanner([textEntry('template.yaml', content)]);
+    // CHANGED: was product="amazon-linux", cycle="2"
+    expect(a?.product).toBe('aws-lambda');
+    expect(a?.cycle).toBe('provided.al2');
+  });
+
+  it('calendar has no aws-lambda entries — provided.al2 EOL is served by endoflife.date HTTP', () => {
+    // Cross-check: the static calendar must not contain aws-lambda entries.
+    // provided.al2 EOL is served live via GET /api/aws-lambda/provided.al2.json
+    expect(lookupAiModel('aws-lambda', 'provided.al2')).toBeNull();
+  });
+});
+
+// ─── Scanner: aiModelScanner ─────────────────────────────────────────────────
+
+describe('aiModelScanner', () => {
+  it('detects OpenAI text-davinci-003 in a TypeScript file', async () => {
+    const content = 'const model = "text-davinci-003";\n';
+    const [a] = await aiModelScanner([textEntry('src/client.ts', content)]);
+    expect(a?.ecosystem).toBe('ai-model');
+    expect(a?.product).toBe('openai');
+    expect(a?.cycle).toBe('text-davinci-003');
+    expect(a?.locations[0]?.line).toBe(1);
+  });
+
+  it('detects Anthropic claude-instant-1.2', async () => {
+    const content = 'model = "claude-instant-1.2"\n';
+    const artifacts = await aiModelScanner([textEntry('app.py', content)]);
+    const a = artifacts.find(x => x.cycle === 'claude-instant-1.2');
+    expect(a?.product).toBe('anthropic');
+  });
+
+  it('detects Google gemini-2.0-flash', async () => {
+    const content = 'const model = "gemini-2.0-flash";\n';
+    const artifacts = await aiModelScanner([textEntry('src/ai.ts', content)]);
+    const a = artifacts.find(x => x.cycle === 'gemini-2.0-flash');
+    expect(a?.product).toBe('google-gemini');
+  });
+
+  it('detects Amazon Bedrock cross-vendor model ID', async () => {
+    const content = 'const modelId = "anthropic.claude-3-sonnet-20240229-v1:0";\n';
+    const artifacts = await aiModelScanner([textEntry('src/bedrock.ts', content)]);
+    const a = artifacts.find(x => x.product === 'amazon-bedrock');
+    expect(a?.cycle).toContain('anthropic.claude');
+  });
+
+  it('ignores files with non-scannable extensions', async () => {
+    const content = '"text-davinci-003"\n';
+    expect(await aiModelScanner([textEntry('data.bin', content)])).toHaveLength(0);
+    expect(await aiModelScanner([textEntry('image.png', content)])).toHaveLength(0);
+  });
+
+  it('reports correct line number for model on line 3', async () => {
+    const content = '// config\nconst x = 1;\nconst model = "text-davinci-003";\n';
+    const artifacts = await aiModelScanner([textEntry('src/cfg.ts', content)]);
+    const a = artifacts.find(x => x.cycle === 'text-davinci-003');
+    expect(a?.locations[0]?.line).toBe(3);
+  });
+});
+
+// ─── evaluateEol – deadWithUnknownDate ───────────────────────────────────────
+
+describe('evaluateEol – deadWithUnknownDate', () => {
+  /**
+   * eol:true from endoflife.date → deadWithUnknownDate=true in EolInfo.
+   * evaluateEol must return status 'dead' even though eolDate is null.
+   * This path is distinct from noEolPlanned (alive) and from plain null (unknown).
+   */
+  it('returns dead with null daysUntilEol when deadWithUnknownDate is true', () => {
+    const result = evaluateEol(
+      { eolDate: null, deadWithUnknownDate: true },
+      fixedClock('2026-01-01'),
+    );
+    expect(result.status).toBe('dead');
+    expect(result.daysUntilEol).toBeNull();
+  });
+
+  it('deadWithUnknownDate takes priority over null eolDate (which would be unknown)', () => {
+    // Without the flag, null eolDate → unknown
+    const withoutFlag = evaluateEol({ eolDate: null }, fixedClock('2026-01-01'));
+    expect(withoutFlag.status).toBe('unknown');
+    // With the flag, same eolDate → dead
+    const withFlag = evaluateEol({ eolDate: null, deadWithUnknownDate: true }, fixedClock('2026-01-01'));
+    expect(withFlag.status).toBe('dead');
+  });
+
+  it('noEolPlanned still takes priority over deadWithUnknownDate (defensive)', () => {
+    // If somehow both flags are set, the alive signal wins (no EOL planned = still supported)
+    const result = evaluateEol(
+      { eolDate: null, noEolPlanned: true, deadWithUnknownDate: true },
+      fixedClock('2026-01-01'),
+    );
+    expect(result.status).toBe('alive');
+  });
+});
+
+// ─── Scanner: rubyScanner ────────────────────────────────────────────────────
+
+describe('rubyScanner', () => {
+  it('detects from .ruby-version', async () => {
+    const files = [textEntry('.ruby-version', '3.2.4\n')];
+    const [a] = await rubyScanner(files);
+    expect(a?.ecosystem).toBe('ruby');
+    expect(a?.product).toBe('ruby');
+    expect(a?.cycle).toBe('3.2');
+    expect(a?.locations[0]?.line).toBe(1);
+    expect(a?.locations[0]?.file).toBe('.ruby-version');
+  });
+
+  it('normalises patch version 3.1.4 to cycle 3.1', async () => {
+    const [a] = await rubyScanner([textEntry('.ruby-version', '3.1.4')]);
+    expect(a?.cycle).toBe('3.1');
+  });
+
+  it('detects ruby directive in Gemfile with exact version', async () => {
+    const content = "source 'https://rubygems.org'\nruby '3.2.4'\ngem 'rails'\n";
+    const [a] = await rubyScanner([textEntry('Gemfile', content)]);
+    expect(a?.ecosystem).toBe('ruby');
+    expect(a?.cycle).toBe('3.2');
+    // "ruby '3.2.4'" is line 2
+    expect(a?.locations[0]?.line).toBe(2);
+    expect(a?.locations[0]?.file).toBe('Gemfile');
+  });
+
+  it('detects ruby directive in Gemfile with pessimistic constraint', async () => {
+    // ruby "~> 3.1" — tilde strips to cycle 3.1
+    const content = 'ruby "~> 3.1"\n';
+    const [a] = await rubyScanner([textEntry('Gemfile', content)]);
+    expect(a?.cycle).toBe('3.1');
+  });
+
+  it('ignores files that are not .ruby-version or Gemfile', async () => {
+    const content = "ruby '3.2.4'\n";
+    // A random .rb file should not be scanned for the ruby version directive
+    expect(await rubyScanner([textEntry('config/application.rb', content)])).toHaveLength(0);
+  });
+
+  it('ignores .ruby-version with empty content', async () => {
+    expect(await rubyScanner([textEntry('.ruby-version', '\n')])).toHaveLength(0);
+    expect(await rubyScanner([textEntry('.ruby-version', '')])).toHaveLength(0);
+  });
+
+  it('detects multiple ruby entries in a Gemfile with correct line numbers', async () => {
+    // Unusual but valid: two ruby calls (e.g. in conditional blocks)
+    const content = "ruby '3.1.0'\n# comment\nruby '3.2.0'\n";
+    const artifacts = await rubyScanner([textEntry('Gemfile', content)]);
+    expect(artifacts.length).toBeGreaterThanOrEqual(2);
+    expect(artifacts[0]?.locations[0]?.line).toBe(1);
+    expect(artifacts[1]?.locations[0]?.line).toBe(3);
+  });
+});
+
+// ─── Scanner: dotnetScanner ───────────────────────────────────────────────────
+
+describe('dotnetScanner', () => {
+  it('detects TargetFramework from .csproj', async () => {
+    const content = '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
+    const [a] = await dotnetScanner([textEntry('MyApp.csproj', content)]);
+    expect(a?.ecosystem).toBe('dotnet');
+    expect(a?.product).toBe('dotnet');
+    expect(a?.cycle).toBe('8.0');
+    // "<TargetFramework>net8.0</TargetFramework>" is line 3
+    expect(a?.locations[0]?.line).toBe(3);
+    expect(a?.locations[0]?.file).toBe('MyApp.csproj');
+  });
+
+  it('detects TargetFrameworks (plural) and emits one artifact per TFM', async () => {
+    const content = '<Project>\n  <PropertyGroup>\n    <TargetFrameworks>net8.0;net7.0</TargetFrameworks>\n  </PropertyGroup>\n</Project>\n';
+    const artifacts = await dotnetScanner([textEntry('MyLib.csproj', content)]);
+    expect(artifacts).toHaveLength(2);
+    expect(artifacts.map(a => a.cycle).sort()).toEqual(['7.0', '8.0']);
+    // Both on line 3
+    expect(artifacts[0]?.locations[0]?.line).toBe(3);
+    expect(artifacts[1]?.locations[0]?.line).toBe(3);
+  });
+
+  it('maps netcoreapp3.1 to product "dotnet" cycle "3.1"', async () => {
+    const content = '<Project>\n  <PropertyGroup>\n    <TargetFramework>netcoreapp3.1</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
+    const [a] = await dotnetScanner([textEntry('App.csproj', content)]);
+    expect(a?.product).toBe('dotnet');
+    expect(a?.cycle).toBe('3.1');
+  });
+
+  it('maps netstandard2.1 to product "dotnet-standard"', async () => {
+    const content = '<Project>\n  <PropertyGroup>\n    <TargetFramework>netstandard2.1</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
+    const [a] = await dotnetScanner([textEntry('MyLib.csproj', content)]);
+    expect(a?.product).toBe('dotnet-standard');
+    expect(a?.cycle).toBe('2.1');
+  });
+
+  it('detects sdk version from global.json with correct line number', async () => {
+    const content = '{\n  "sdk": {\n    "version": "8.0.100",\n    "rollForward": "latestFeature"\n  }\n}\n';
+    const lines = content.split('\n');
+    const expectedLine = lines.findIndex(l => l.includes('"version"')) + 1;
+    const [a] = await dotnetScanner([textEntry('global.json', content)]);
+    expect(a?.ecosystem).toBe('dotnet');
+    expect(a?.product).toBe('dotnet');
+    expect(a?.cycle).toBe('8.0');
+    expect(a?.locations[0]?.line).toBe(expectedLine);
+  });
+
+  it('detects TargetFramework in Directory.Build.props', async () => {
+    const content = '<Project>\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
+    const [a] = await dotnetScanner([textEntry('Directory.Build.props', content)]);
+    expect(a?.cycle).toBe('8.0');
+    expect(a?.locations[0]?.file).toBe('Directory.Build.props');
+  });
+
+  it('ignores global.json without sdk.version', async () => {
+    const content = '{"msbuild-sdks":{"Microsoft.Build.Traversal":"3.0.44"}}\n';
+    expect(await dotnetScanner([textEntry('global.json', content)])).toHaveLength(0);
+  });
+
+  it('ignores malformed global.json', async () => {
+    expect(await dotnetScanner([textEntry('global.json', 'not json')])).toHaveLength(0);
+  });
+
+  it('ignores .ts or .js files (only scans .csproj, global.json, Directory.Build.props)', async () => {
+    const content = '<TargetFramework>net8.0</TargetFramework>\n';
+    expect(await dotnetScanner([textEntry('src/index.ts', content)])).toHaveLength(0);
+  });
+});
