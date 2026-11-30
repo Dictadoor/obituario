@@ -15,7 +15,21 @@ Phases completed: A [x] B [x] C [x] D [x] E [x] (green locally, in CI, on Pages 
 | CI and Pages | CI run `46349851418` and Pages run `46349851442` succeeded on `472ddf7`. |
 | Deployed browser check | 23 of 23 at 2026-11-30T03:57Z (`docs/evidence/browser-smoke.json`): demo, Copy and Download, workflow-only ZIP, `infra/Dockerfile` ZIP, real GitHub archive, `?repo=Dictadoor/obituario/tree/e445536…` scanned that commit before and after a reload, `?repo=` deep link, live GitHub scan, no codeload, no Authorization header. |
 | Judging drafts | `docs/devpost/story.md` and `docs/devpost/demo-script.md`. The story says that only a link with an explicit commit SHA keeps the commit; repository and branch links read the latest commit. The demo reloads a `/tree/<sha>` link. |
-| Known limitation | A ZIP made locally with `git archive` whose files all share one hyphenated top-level folder loses that folder (reproduced: `my-service/Dockerfile` reported as `Dockerfile:1`). Documented in the README, not fixed in this release. |
+| Known limitation (superseded) | A ZIP made locally with `git archive` whose files all share one hyphenated top-level folder lost that folder. Fixed in the QA audit round below. |
+
+## QA audit fixes (before the demo recording)
+
+| Gate | Observed result |
+| --- | --- |
+| 1. FROM flags | `FROM --platform=$BUILDPLATFORM node:18-alpine AS app-base` now reports Node.js 18. Before the fix the flag was taken as the image and the line was dropped. |
+| 2. Node tags | `node:18`, `node:18.20` and `node:18.20.8-alpine` map to cycle `18`. Other images keep major.minor (`python:3.11.9` is 3.11, `ubuntu:22.04` stays 22.04). |
+| 3. Compose | `compose.yaml`, `compose.yml`, `compose.<name>.yaml` and `docker-compose*.yml` are read. Values can be quoted or carry a trailing ` # comment`. A tree-loader test shows a GitHub scan downloads and reports them. |
+| 4. ZIP folders | The commit comment alone no longer strips a folder. A folder is removed automatically only when its name ends in the comment's SHA (API zipball `owner-repo-<sha7>`, commit download `repo-<sha40>`). Other hyphenated folders (`repo-main/`, `infra-prod/`) make the web app ask. The CLI and MCP keep the folder. A real `git archive --prefix=infra-prod/` ZIP was classified as ambiguous and kept its folder in the CLI. |
+| Commits | `6005310` docker, `50bbac7` zip, `6123e3a` browser checks, `67960a2` docs. Three existing ZIP tests changed, each with a CHANGED note: branch-style folders are no longer stripped automatically, and one wrapper fixture now uses the fixture commit's SHA. |
+| `npm run verify` | Exit 0. 688 of 688 tests. Coverage 95.04 % lines, 92.38 % branches, 95.95 % functions (thresholds unchanged). `npm run build` exit 0. |
+| CI and Pages | CI run `46374495850` and Pages run `46374496006` succeeded on `67960a2`. |
+| Deployed browser check | 26 of 26 at 2026-11-30T07:42Z (`docs/evidence/browser-smoke.json`). The three new checks: `?repo=docker/getting-started/tree/2fc666a…` reports nodejs 18 (Deceased, 579 days ago) at `Dockerfile:8`, linked to `blob/2fc666a…/Dockerfile#L8` (`docs/evidence/docker-tutorial-1280.png`); a local git-archive-shaped ZIP asks about `infra-prod/` and "keep" gives `infra-prod/Dockerfile:1`; the real `archive/refs/heads/main.zip` asks about `obituario-main/` and "remove" gives repository paths. |
+| Deployed accessibility check | 28 of 28 (`docs/evidence/a11y.json`). New checks: axe on the ZIP folder question at 1280 and 320 px, no horizontal scrolling at 320 px, focus moves to the question, both answers are reachable by Tab with a visible ring, and Enter answers it. |
 
 ## Phase D: MCP server and save hook
 
@@ -102,7 +116,7 @@ Kiro IDE authored the specs, steering, scaffold, lifecycle core, scanners, adapt
 - `hookContext.ts` branch coverage 50 %.
 - `npm audit`: 10 dev-dependency vulnerabilities, not triaged.
 - GitHub Action pins are still looked up on endoflife.date, which answers 404 (shown as unknown).
-- Local `git archive` ZIPs with one hyphenated top-level folder lose that folder (documented).
+- The CLI and MCP `scan_repo` keep an ambiguous ZIP top-level folder (for example a GitHub branch download); only the web app asks.
 
 ## Next
 

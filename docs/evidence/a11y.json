@@ -1,9 +1,17 @@
 {
   "appUrl": "https://dictadoor.github.io/obituario/",
-  "startedAt": "2026-11-30T03:56:20.425Z",
+  "startedAt": "2026-11-30T07:41:39.002Z",
   "checks": [
     {
       "name": "axe: main screen at 1280 px has no violations",
+      "ok": true,
+      "detail": {
+        "passes": 42,
+        "violations": []
+      }
+    },
+    {
+      "name": "axe: ZIP folder question at 1280 px has no violations",
       "ok": true,
       "detail": {
         "passes": 42,
@@ -32,6 +40,22 @@
       "detail": {
         "passes": 42,
         "violations": []
+      }
+    },
+    {
+      "name": "axe: ZIP folder question at 320 px has no violations",
+      "ok": true,
+      "detail": {
+        "passes": 42,
+        "violations": []
+      }
+    },
+    {
+      "name": "no horizontal scrolling with the ZIP folder question at 320 px",
+      "ok": true,
+      "detail": {
+        "scroll": 320,
+        "client": 320
       }
     },
     {
@@ -213,6 +237,46 @@
       }
     },
     {
+      "name": "the ZIP folder question receives focus when it appears",
+      "ok": true,
+      "detail": {
+        "onQuestion": true
+      }
+    },
+    {
+      "name": "Tab reaches both answers in order, each with a visible focus ring",
+      "ok": true,
+      "detail": {
+        "answers": [
+          {
+            "tag": "button",
+            "type": "button",
+            "name": "GitHub download folder: remove it",
+            "indicator": true,
+            "shownOn": null,
+            "inDialog": false
+          },
+          {
+            "tag": "button",
+            "type": "button",
+            "name": "Part of my repository: keep it",
+            "indicator": true,
+            "shownOn": null,
+            "inDialog": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "Enter on \"keep it\" scans with infra-prod/ kept",
+      "ok": true,
+      "detail": {
+        "answered": [
+          "infra-prod/Dockerfile:1"
+        ]
+      }
+    },
+    {
       "name": "the language toggle works from the keyboard and sets <html lang>",
       "ok": true,
       "detail": {
@@ -221,6 +285,6 @@
     }
   ],
   "browserVersion": "158.0.8127.37",
-  "finishedAt": "2026-11-30T03:56:29.500Z",
+  "finishedAt": "2026-11-30T07:41:49.145Z",
   "passed": true
 }

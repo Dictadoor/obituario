@@ -5,12 +5,13 @@
 
 ## Current state (Phase E)
 
-No blockers. CI run `46349851418` and Pages run `46349851442` green on `472ddf7`; deployed browser check 23 of 23 and accessibility check 22 of 22 (`docs/evidence/browser-smoke.json`, `docs/evidence/a11y.json`).
+No blockers. After the QA audit fixes: CI run `46374495850` and Pages run `46374496006` green on `67960a2`; deployed browser check 26 of 26 and accessibility check 28 of 28 (`docs/evidence/browser-smoke.json`, `docs/evidence/a11y.json`).
 
 | ID | Item | State |
 |----|------|-------|
 | E1 | `git push origin main` blocked by a Kiro rule on the first attempt | Resolved: the owner approved the push on request. |
-| E2 | Local `git archive` ZIP with one hyphenated top-level folder loses that folder | Known limitation, documented in the README, not fixed in this release. |
+| E2 | Local `git archive` ZIP with one hyphenated top-level folder loses that folder | Resolved in `50bbac7`. A folder is stripped automatically only when it ends in the commit SHA; otherwise the web app asks, and the CLI and MCP keep it. Deployed check: `infra-prod/Dockerfile:1`. |
+| E4 | QA audit: FROM flags, Node tag cycles, Compose filenames | Resolved in `6005310`. Deployed check: docker/getting-started@2fc666a reports Node.js 18 at `Dockerfile:8`. |
 | E3 | Video recording, upload, Devpost submission | Left to the team. |
 
 ## Current state (Phase D)

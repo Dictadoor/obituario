@@ -2,7 +2,7 @@
   "appUrl": "https://dictadoor.github.io/obituario/",
   "repoUrl": "https://github.com/Dictadoor/obituario",
   "browser": "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  "startedAt": "2026-11-30T03:56:18.526Z",
+  "startedAt": "2026-11-30T07:41:36.765Z",
   "checks": [
     {
       "name": "page title",
@@ -62,7 +62,7 @@
     {
       "name": "ZIP with only .github/workflows/ci.yml keeps the workflow path and finds its runner",
       "ok": true,
-      "source": "ZIP archive obituario-workflow-only-9464.zip",
+      "source": "ZIP archive obituario-workflow-only-21004.zip",
       "notices": 2,
       "location": ".github/workflows/ci.yml:5"
     },
@@ -89,6 +89,40 @@
       ]
     },
     {
+      "name": "local git archive ZIP: asks about infra-prod/, and \"keep\" reports infra-prod/Dockerfile:1",
+      "ok": true,
+      "asked": "Is this folder part of your repository?\n\nEvery file in this ZIP is inside one folder, “infra-prod/”. GitHub’s Download ZIP adds a folder like this, but it can also be a real folder of your repository. Choose how to read the paths.\n\nGitHub download folder: remove it\nPart of my repository: keep it",
+      "locations": [
+        "infra-prod/Dockerfile:1"
+      ]
+    },
+    {
+      "name": "real GitHub branch download: asks about obituario-main/, and \"remove\" keeps repository paths",
+      "ok": true,
+      "archiveUrl": "https://github.com/Dictadoor/obituario/archive/refs/heads/main.zip",
+      "status": 200,
+      "bytes": 628189,
+      "asked": "Is this folder part of your repository?\n\nEvery file in this ZIP is inside one folder, “obituario-main/”. GitHub’s Download ZIP adds a folder like this, but it can also be a real folder of your repository. Choose how to read the paths.\n\nGitHub download folder: remove it\nPart of my repository: keep it",
+      "wrapped": [],
+      "sample": [
+        "tests/fixtures/sample-repo/package.json:5",
+        "docs/evidence/mcp-smoke.json:32",
+        "docs/evidence/mcp-smoke.json:41",
+        "docs/evidence/mcp-smoke.json:283"
+      ]
+    },
+    {
+      "name": "docker/getting-started@2fc666a: Node.js 18 at Dockerfile:8, linked to that line at that commit",
+      "ok": true,
+      "link": "https://dictadoor.github.io/obituario/?repo=docker/getting-started/tree/2fc666a7bcdcf7b80624926413bdc2013849e728",
+      "source": "github.com/docker/getting-started at commit 2fc666a, 21 files read",
+      "location": "Dockerfile:8",
+      "href": "https://github.com/docker/getting-started/blob/2fc666a7bcdcf7b80624926413bdc2013849e728/Dockerfile#L8",
+      "status": "✝ Deceased",
+      "countdown": "Died 579 days ago",
+      "notices": 5
+    },
+    {
       "name": "SHA deep link scans that commit, keeps /tree/<sha> in the URL, and a reload scans the same commit",
       "ok": true,
       "link": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario/tree/e445536022e2147dcaeee0b5d8317bbfe839d1af",
@@ -101,23 +135,23 @@
       "name": "?repo= deep link scans the repository without any click",
       "ok": true,
       "deepLink": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario",
-      "elapsedMs": 12770,
-      "source": "github.com/Dictadoor/obituario at commit 472ddf7, 108 files read",
+      "elapsedMs": 8478,
+      "source": "github.com/Dictadoor/obituario at commit 67960a2, 108 files read",
       "field": "https://github.com/Dictadoor/obituario",
       "url": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario"
     },
     {
       "name": "GitHub scan completed in the browser",
       "ok": true,
-      "elapsedMs": 9942,
+      "elapsedMs": 4925,
       "alertText": null,
-      "sourceText": "github.com/Dictadoor/obituario at commit 472ddf7, 108 files read",
+      "sourceText": "github.com/Dictadoor/obituario at commit 67960a2, 108 files read",
       "notices": 38
     },
     {
       "name": "line links are pinned to a commit SHA",
       "ok": true,
-      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/472ddf744e137fbd962d2b02e4040834efa2317c/tests/fixtures/sample-repo/package.json#L5"
+      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/67960a2bc1f62e266a61640c02d2aeeaf2ab7bec/tests/fixtures/sample-repo/package.json#L5"
     },
     {
       "name": "contacted api.github.com, raw.githubusercontent.com and endoflife.date",
@@ -160,6 +194,6 @@
     }
   ],
   "browserVersion": "158.0.8127.37",
-  "finishedAt": "2026-11-30T03:57:27.637Z",
+  "finishedAt": "2026-11-30T07:42:27.753Z",
   "passed": true
 }
