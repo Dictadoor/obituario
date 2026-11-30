@@ -13,14 +13,14 @@
  */
 
 import type { Clock, FileEntry, FileReader, HttpClient } from './ports.js';
-import type { ScanResult, ScanSummary, Finding, EolStatus, EolInfo } from './models.js';
+import type { ScanResult, ScanSummary, Finding, EolStatus } from './models.js';
 import { shouldExclude } from './exclusions.js';
 import { isScanTarget } from './scanTargets.js';
 import { mapBounded } from './concurrency.js';
 import { runAllScanners } from './scanners/index.js';
 import { mergeArtifacts } from './merger.js';
 import { createEolFetcher } from './eolFetcher.js';
-import { lookupAiModel } from './aiModelCalendar.js';
+import { resolveEolInfo } from './lifecycle.js';
 import { evaluateEol } from './evaluator.js';
 import { generateMigrationPlan } from './migrationPlan.js';
 import { buildHookContext } from './hookContext.js';
@@ -80,28 +80,15 @@ export async function scanRepo(deps: OrchestratorDeps): Promise<ScanResult> {
   const findings: Finding[] = [];
 
   for (const artifact of mergedArtifacts) {
-    let eolInfo: EolInfo;
-
-    if (PROVIDER_CALENDAR_ECOSYSTEMS.has(artifact.ecosystem)) {
-      // Use static AI model calendar; never hits the network. The provider's
-      // replacement model is the successor, unless it names the model itself.
-      const entry = lookupAiModel(artifact.product, artifact.cycle);
-      eolInfo =
-        entry === null
-          ? { eolDate: null }
-          : {
-              ...entry,
-              ...(entry.latestRelease !== undefined && entry.latestRelease !== artifact.cycle
-                ? { successor: entry.latestRelease }
-                : {}),
-            };
-    } else {
-      // Use endoflife.date API.
-      // For aws-lambda the scanner emits product="aws-lambda" and cycle=raw runtime ID
-      // (e.g. "nodejs18.x"), which maps directly to the endoflife.date slug:
-      //   GET https://endoflife.date/api/aws-lambda/nodejs18.x.json
-      eolInfo = (await fetchEolInfo(artifact.product, artifact.cycle)) ?? { eolDate: null };
-    }
+    // AI models use the static provider calendar (no network). Everything else uses
+    // endoflife.date; for aws-lambda the cycle is the raw runtime ID, e.g.
+    //   GET https://endoflife.date/api/aws-lambda/nodejs18.x.json
+    const eolInfo = await resolveEolInfo(
+      artifact.product,
+      artifact.cycle,
+      PROVIDER_CALENDAR_ECOSYSTEMS.has(artifact.ecosystem),
+      fetchEolInfo,
+    );
 
     const { status, daysUntilEol } = evaluateEol(eolInfo, clock);
     const migrationPlan = generateMigrationPlan({
