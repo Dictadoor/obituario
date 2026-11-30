@@ -1,8 +1,26 @@
 # Overnight report — Obituario
 
-Date: 2026-11-29
+Date: 2026-11-29, updated 2026-11-30 (UTC)
 
-Phases completed: A [x] B [x] (gates green locally and in CI on `709e34b`; real-browser check carried into C) C [ ] D [ ] E [ ]
+Phases completed: A [x] B [x] C [ ] (local gates and real-browser check green; publication below) D [ ] E [ ]
+
+## Phase C: candlelit UI and CLI
+
+| Gate | Observed result |
+| --- | --- |
+| `npm run typecheck` | Exit 0 (`tsconfig.json`, `tsconfig.node.json`). |
+| `npm run verify` | Exit 0. 17 test files, 522 of 522 tests. Coverage, now also measuring `src/app` and `src/cli`: 92.93 % lines and statements, 91.03 % branches, 95.78 % functions (thresholds unchanged at 80 / 75 / 80 / 80). |
+| `npm run build` with `VITE_BASE=/obituario/` | Exit 0. 209.15 kB JS, 6.97 kB CSS, plus the CLI compiled to `dist-cli/`. |
+| Built CLI, live | `node dist-cli/cli/obituario.js scan tests/fixtures/sample-repo` against live endoflife.date: 11 declarations (6 deceased, 3 endangered, 2 unknown), successors Node 26, Go 1.27, Ruby 4.0, .NET 10, Ubuntu 26.04, `nodejs24.x`, Python 3.15; exit code 1. |
+| Real browser | Chrome 158 via `scripts/browser-smoke.mjs` on the served build: 15 of 15 checks (`docs/evidence/browser-smoke.json`, screenshots in `docs/evidence/`). Demo renders 13 notices; plan names Node 26 and never `18.20.8`; Escape closes the dialog; Spanish by toggle and by browser locale; no horizontal scroll at 320 px; live scan of https://github.com/Dictadoor/obituario at `e445536`: 59 files, 38 notices, hosts `api.github.com` 3, `raw.githubusercontent.com` 59, `endoflife.date` 25, never codeload, no Authorization header. |
+
+What shipped: the React broadsheet (masthead, intake for GitHub URL, ZIP and folder, live status, notice cards with countdowns, EOL and support dates, file:line linked to GitHub at the scanned commit, citations, and a native modal migration dialog), English and Spanish with locale detection and a stored toggle, an offline demo that runs the real pipeline over a bundled repository with endoflife.date data recorded on 2026-11-29, an automated WCAG AA contrast audit of the palette, and the CLI `obituario scan <dir|zip|url> [--json]` with exit codes 0/1/2.
+
+Core defects found while building C and fixed (details in `docs/BLOCKERS.md`): gzip Content-Length broke the browser transport on small files (found only by the real browser); migration plans named the last patch of the retired cycle instead of a supported successor; .NET cycles used `8.0`, which endoflife.date does not know; Docker `node` and `postgres` were not mapped to endoflife.date slugs; the orchestrator read every file at once. Tests that encoded the old behaviour were updated with their reasons written next to them.
+
+Browser CORS, measured with an `Origin` header: endoflife.date, `api.github.com` trees and `raw.githubusercontent.com` at a full SHA all answer `Access-Control-Allow-Origin: *`.
+
+Not yet done for C: push, CI and Pages on the new head, and the browser check against https://dictadoor.github.io/obituario/.
 
 ## First publication (origin/main was `2e34ef0`; see the CORS fix section for the current head)
 
@@ -38,7 +56,7 @@ Still unverified: a real browser run of the tree transport, and the CORS headers
 
 ## What Kiro built
 
-Kiro IDE authored the specs, steering, scaffold, lifecycle core, scanners, adapters, provider data, fixtures, all tests, the CI and Pages workflows, and both loaders. The React entry point is a placeholder. The sibling **Obituarios** is a separate earlier prototype; its repository, commits and CI do not verify this workspace and were not touched.
+Kiro IDE authored the specs, steering, scaffold, lifecycle core, scanners, adapters, provider data, fixtures, all tests, the CI and Pages workflows, both loaders, the Phase C UI, the CLI and the browser smoke script. The sibling **Obituarios** is a separate earlier prototype; its repository, commits and CI do not verify this workspace and were not touched.
 
 ## Defects found by running the gates
 
@@ -53,8 +71,8 @@ Kiro IDE authored the specs, steering, scaffold, lifecycle core, scanners, adapt
 - `hookContext.ts` branch coverage 50 %.
 - `npm audit`: 10 dev-dependency vulnerabilities, not triaged.
 - No in-Kiro hook execution or MCP evidence (Phase D).
-- Phase B task checkboxes in `tasks.md` not ticked until the gate passes.
+- GitHub Action pins are still looked up on endoflife.date, which answers 404 (shown as unknown).
 
 ## Next
 
-Phase B gates are green. Stopped before Phase C for the owner's review of the B gate. Phase C starts with the UI that calls `GitHubTreeLoader` in a browser, which closes the open real-browser check.
+Publish Phase C and confirm CI, Pages and the deployed browser check. Then Phase D (MCP server and PostFileSave hook).

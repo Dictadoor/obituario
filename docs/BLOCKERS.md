@@ -1,41 +1,38 @@
 # Obituario – Blockers
 
-**Last updated**: 2026-11-29  
-**Phase**: B (public GitHub and ZIP inputs)
+**Last updated**: 2026-11-30 (UTC)
+**Phase**: C (candlelit UI, CLI)
 
-## Current blocker
+## Current state
 
-| ID | Blocker | State |
-|----|---------|-------|
-| B5 | Gate for the browser CORS fix | Resolved. Local: `npm run verify` exit 0, 9 test files, 346 of 346 tests, coverage 90.35 % statements and lines, 87.81 % branches, 97.56 % functions; `npm run build` with `VITE_BASE=/obituario/` exit 0; every new test passed on its first run. Published: commits `20f8069`, `32dc595`, `709e34b` pushed (`2e34ef0..709e34b`); CI run `46320470416` and Pages run `46320470395` both succeeded on `709e34b`. |
-| B6 | No real-browser run of the tree transport | Open, carried into Phase C. The Pages site still serves only the placeholder, so nothing in a browser calls the loader yet. The CORS headers of the commits, trees and raw endpoints have not been measured. |
+No blocker. Local Phase C gates pass. Publication of Phase C (push, then CI and Pages on the new head, then the browser check against the deployed URL) is the remaining step and is recorded in `docs/overnight-report.md` once done.
 
-## Phase B, measured state
+## Closed in Phase C
 
-| Item | State |
-|------|-------|
-| Published head | `2e34ef0` on https://github.com/Dictadoor/obituario. CI run `46308675981` and Pages run `46308675945` both succeeded (confirmed by the owner). |
-| Pages | https://dictadoor.github.io/obituario/ returns HTTP 200 and serves only the placeholder. |
-| Published browser path | Broken by design error. codeload.github.com answers `Access-Control-Allow-Origin: https://render.githubusercontent.com` (owner measurement), so the zipball loader cannot run in a browser on our origin. The UI does not call it yet. |
-| Local fix | `GitHubTreeLoader` (commit SHA → recursive tree → raw files pinned to the SHA). Unverified, uncommitted. |
-| Unmeasured | CORS headers on `api.github.com` commits/trees endpoints and on `raw.githubusercontent.com`. No real-browser test. |
+| ID | Item | Evidence |
+|----|------|----------|
+| B6 | No real-browser run of the tree transport | Closed. `scripts/browser-smoke.mjs` drove Chrome 158 (playwright-core, no browser download) against the production build served on localhost, a real cross-origin page. It scanned https://github.com/Dictadoor/obituario at `e445536`: 59 files, 38 notices, about 7.5 s. Hosts: `api.github.com` 3, `raw.githubusercontent.com` 59, `endoflife.date` 25, never `codeload.github.com`, no Authorization header. 15 of 15 checks pass (`docs/evidence/browser-smoke.json`). |
+| B7 | Browser CORS of the endpoints the app uses | Measured with an `Origin` header: endoflife.date `/api/nodejs/18.json` 200 with `Access-Control-Allow-Origin: *`; `api.github.com` git/trees 200 with `*`; `raw.githubusercontent.com` at a full SHA 200 with `*`. |
 
-## Corrections made in Phase B review
+## Defects found while building Phase C, all fixed
 
-1. **Zipball CORS assumption.** The published loader comment claimed codeload allows anonymous cross-origin reads. Measurement showed it does not. The zipball loader is now documented as Node-only, and the browser uses the tree transport. No proxy.
-2. **Raw byte bound.** The first draft of the tree loader capped each raw download at `maxFileBytes` and checked the total only after every file was stored. Each body is now capped at its own tree-declared size while it is read and rejected at the first chunk past it. Because declared sizes were already checked against the total limit, this also bounds the total. The redundant after-the-fact sum was removed.
-   - Changed test: "fails when downloaded content exceeds the total limit" still asserts `uncompressed-too-large`. Its fixture declared 1 byte per file while serving 30, which only reached the total check through the old flawed path. It now declares honest sizes and also asserts that no raw request is made.
-   - That original understated fixture is now the regression "rejects a raw response larger than its tree-declared size", expecting `archive-too-large`. Added: oversize-but-under-`maxFileBytes` body, Content-Length above declared size, an endless stream that must be cancelled, and the exact-size boundary.
-3. **Concurrency guard.** A `NaN` concurrency would have produced zero workers and an empty result. It now falls back to the default, with a test.
+1. **gzip Content-Length (found by the real browser, attempt 1 of 3).** The first browser scan failed after 43 raw downloads with `archive-too-large`. Measured: the 8-byte `tests/fixtures/sample-repo/.nvmrc` arrives with `Content-Encoding: gzip` and `Content-Length: 28`. The Phase B per-file cap compared Content-Length (encoded size) with the tree-declared decoded size. The early check is now off for raw files, and the cap is enforced on decoded bytes while streaming. The Phase B test that asserted the early rejection was replaced, with the reason in the file, by a test of the measured case plus a test that oversize decoded content is still rejected.
+2. **Missing favicon** caused a console 404 in the demo. An inline SVG favicon was added.
+3. **Browser check precision (attempt 3).** The remaining console 404s were all endoflife.date answers for GitHub Action pins (`actions/checkout`, `actions/setup-node`, `actions/configure-pages`, `actions/upload-pages-artifact`, `actions/deploy-pages`), which endoflife.date does not track. The script now attributes every HTTP error to its host and fails on anything else.
+4. **Migration targets (owner requirement from Phase A, previously only documented).** Plans named endoflife.date `latest`, the newest patch of the declared cycle, for example "upgrade to 18.20.8" for dead Node 18. `src/core/successor.ts` now picks a still-supported newer cycle from the product's cycle list, preferring LTS, and keeps AWS Lambda in the same language family with its AWS deprecation date respected. The test "uses latestRelease when provided" asserted the old behaviour and was replaced, with the reason in the file.
+5. **.NET cycle naming.** `/api/dotnet/8.0.json` is 404; endoflife.date uses `8`. .NET 5+ now maps to the major version; .NET Core keeps `3.1`. Expected values `8.0` and `7.0` were updated in 9 assertions, each file noting why.
+6. **Docker image slugs (owner requirement from Phase A, not done then).** `node` maps to `nodejs`, `postgres` to `postgresql`, `golang` to `go`, `mongo` to `mongodb`. Two assertions were updated.
+7. **Reading policy.** The orchestrator opened every non-excluded file at once. It now opens only scan targets, with at most 16 reads in flight, and `NodeFileReader` no longer walks into excluded directories.
+8. **Duplicate accessible names.** The same runtime can appear twice (Node 18 as runtime and as base image). Each notice and plan button now includes its kind.
 
-## Phase A (closed)
-
-Verified with 167 tests (81.33 % lines) and a clean build, then committed (`e680b9b`..`648c3d1`) and pushed. Failures fixed during A: unused imports, a duplicated integration file, `tsconfig.node.json` `skipLibCheck`, the `actionsScanner` `- uses:` regex, and the restored AWS source-URL assertion.
+No test failed three times. No threshold was changed. Coverage now also measures `src/app` and `src/cli`.
 
 ## Open, not blocking
 
 | Item | Detail |
 |------|--------|
-| `npm audit` | 10 vulnerabilities in dev dependencies, not reviewed. |
+| GitHub Actions pins | Still sent to endoflife.date, which always answers 404. Harmless (shown as unknown), but wasted requests. |
+| Lambda status | Status follows endoflife.date `eol` (the AWS block-update date). The AWS deprecation date is shown separately as "Active support ended". |
+| `npm audit` | 10 dev-dependency vulnerabilities, not triaged. |
 | `hookContext.ts` | 50 % branch coverage. |
-| Kiro evidence | No in-Kiro hook run or MCP tool call yet (Phase D). |
+| Kiro evidence | No in-Kiro hook run or MCP call yet (Phase D). |

@@ -1,0 +1,159 @@
+/**
+ * Obituario – real-browser smoke check (Phase B item B6, Phase C UI).
+ *
+ * Drives an installed Chrome or Edge with playwright-core (no browser download)
+ * against a served production build, so the browser enforces CORS exactly as
+ * it would on GitHub Pages. It never uses credentials.
+ *
+ *   node scripts/browser-smoke.mjs <app-url> [github-repo-url]
+ *
+ * Writes docs/evidence/browser-smoke.json and screenshots, and exits non-zero
+ * if any check fails.
+ */
+
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+
+const appUrl = process.argv[2];
+const repoUrl = process.argv[3] ?? 'https://github.com/Dictadoor/obituario';
+if (!appUrl) {
+  console.error('Usage: node scripts/browser-smoke.mjs <app-url> [github-repo-url]');
+  process.exit(2);
+}
+
+const candidates = [
+  process.env.BROWSER_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+].filter(Boolean);
+const executablePath = candidates.find(path => existsSync(path));
+if (!executablePath) {
+  console.error('No Chrome or Edge executable found. Set BROWSER_PATH.');
+  process.exit(2);
+}
+
+mkdirSync('docs/evidence', { recursive: true });
+const report = { appUrl, repoUrl, browser: executablePath, startedAt: new Date().toISOString(), checks: [] };
+const check = (name, ok, detail = {}) => report.checks.push({ name, ok: Boolean(ok), ...detail });
+
+const browser = await chromium.launch({ executablePath, headless: true });
+try {
+  report.browserVersion = browser.version();
+
+  // ── Demo edition, desktop width ─────────────────────────────
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+    const errors = [];
+    page.on('pageerror', error => errors.push(String(error)));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('response', response => {
+      if (response.status() >= 400) errors.push(`HTTP ${response.status()} ${new URL(response.url()).pathname}`);
+    });
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    check('page title', (await page.title()).startsWith('Obituario'), { title: await page.title() });
+    await page.getByRole('button', { name: 'Read the demo edition' }).click();
+    await page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 15000 });
+    const notices = await page.getByRole('article').count();
+    check('demo renders 13 notices', notices === 13, { notices });
+    await page.getByRole('button', { name: 'Read the migration plan for nodejs 18, Node.js runtime' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    const planText = await dialog.innerText();
+    check('plan names a supported successor, not the last patch', planText.includes('nodejs 26') && !planText.includes('18.20.8'));
+    await page.screenshot({ path: 'docs/evidence/demo-dialog-1280.png' });
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached', timeout: 5000 }).catch(() => undefined);
+    check('Escape closes the dialog', (await page.getByRole('dialog').count()) === 0);
+    await page.getByRole('button', { name: 'Español' }).click();
+    check('Spanish toggle', (await page.getByRole('heading', { name: 'Esquelas' }).count()) === 1);
+    check('no console or page errors (demo)', errors.length === 0, { errors });
+    await page.close();
+  }
+
+  // ── Demo edition at 320 px ─────────────────────────────────
+  {
+    const page = await browser.newPage({ viewport: { width: 320, height: 800 }, locale: 'es-ES' });
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    check('Spanish detected from browser locale', (await page.getByRole('button', { name: 'Leer los presagios' }).count()) === 1);
+    await page.getByRole('button', { name: 'Leer la edición de demostración' }).click();
+    await page.getByRole('heading', { name: 'Esquelas' }).waitFor({ timeout: 15000 });
+    const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+    check('no horizontal scrolling at 320 px', widths.scroll <= widths.client, widths);
+    await page.screenshot({ path: 'docs/evidence/demo-320-es.png', fullPage: false });
+    await page.close();
+  }
+
+  // ── Live public GitHub repository through the tree transport ──
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+    const hosts = new Map();
+    const failed = [];
+    const errors = [];
+    page.on('request', request => {
+      const host = new URL(request.url()).host;
+      hosts.set(host, (hosts.get(host) ?? 0) + 1);
+      const auth = request.headers()['authorization'];
+      if (auth) failed.push({ url: 'redacted', reason: 'authorization header sent' });
+    });
+    page.on('requestfailed', request => failed.push({ host: new URL(request.url()).host, reason: request.failure()?.errorText }));
+    page.on('pageerror', error => errors.push(String(error)));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    // endoflife.date answers 404 for products or cycles it does not track; that is how
+    // the app learns a finding is "unknown", and Chrome logs each one to the console.
+    const notFound = [];
+    page.on('response', response => {
+      if (response.status() >= 400) {
+        const url = new URL(response.url());
+        notFound.push({ status: response.status(), host: url.host, path: url.pathname });
+      }
+    });
+
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    await page.getByLabel('Public GitHub repository').fill(repoUrl);
+    const started = Date.now();
+    await page.getByRole('button', { name: 'Read the omens' }).click();
+    const outcome = await Promise.race([
+      page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 120000 }).then(() => 'notices'),
+      page.getByRole('alert').waitFor({ timeout: 120000 }).then(() => 'alert'),
+    ]);
+    const elapsedMs = Date.now() - started;
+    const alertText = outcome === 'alert' ? await page.getByRole('alert').innerText() : null;
+    const sourceText = outcome === 'notices' ? await page.locator('.notices__source').innerText() : null;
+    const notices = outcome === 'notices' ? await page.getByRole('article').count() : 0;
+    const firstLineLink = outcome === 'notices'
+      ? await page.locator('.notice__locations a').first().getAttribute('href')
+      : null;
+    await page.screenshot({ path: 'docs/evidence/github-scan-1280.png' });
+
+    const hostCounts = Object.fromEntries([...hosts.entries()].sort());
+    check('GitHub scan completed in the browser', outcome === 'notices', { elapsedMs, alertText, sourceText, notices });
+    check('line links are pinned to a commit SHA', /\/blob\/[0-9a-f]{40}\//.test(firstLineLink ?? ''), { firstLineLink });
+    check('contacted api.github.com, raw.githubusercontent.com and endoflife.date', ['api.github.com', 'raw.githubusercontent.com', 'endoflife.date'].every(h => hosts.has(h)), { hostCounts });
+    check('never contacted codeload.github.com', !hosts.has('codeload.github.com'));
+    check('no failed requests and no Authorization header', failed.length === 0, { failed });
+    const expected404 = notFound.filter(r => r.status === 404 && r.host === 'endoflife.date');
+    const unexpectedStatus = notFound.filter(r => !(r.status === 404 && r.host === 'endoflife.date'));
+    const resourceLogs = errors.filter(e => /Failed to load resource: .*status of 404/.test(e));
+    const otherErrors = errors.filter(e => !/Failed to load resource: .*status of 404/.test(e));
+    check('every HTTP error is an endoflife.date 404 for an untracked product', unexpectedStatus.length === 0, {
+      expected404: expected404.map(r => r.path),
+      unexpectedStatus,
+    });
+    check('no console or page errors beyond those 404 logs (GitHub)', otherErrors.length === 0 && resourceLogs.length <= expected404.length, {
+      resourceLogs: resourceLogs.length,
+      otherErrors,
+    });
+    await page.close();
+  }
+} finally {
+  await browser.close();
+}
+
+report.finishedAt = new Date().toISOString();
+report.passed = report.checks.every(c => c.ok);
+writeFileSync('docs/evidence/browser-smoke.json', `${JSON.stringify(report, null, 2)}\n`);
+for (const c of report.checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}`);
+process.exit(report.passed ? 0 : 1);

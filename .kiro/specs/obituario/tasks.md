@@ -61,17 +61,17 @@ Phases run in order: A (Core Scaffolding and Pure TypeScript Logic, verified), B
 
 - [ ] 11. Phase A, A-11 Adapters (I/O injection defaults)
   - [x] 11.1 `src/adapters/SystemClock.ts`, `FetchHttpClient.ts`, `NodeFileReader.ts` exist
-  - [ ] 11.2 Adapter tests: none at the end of Phase A (0 % coverage). Added in Phase B.
+  - [x] 11.2 Adapter tests: none at the end of Phase A; added in Phase B (`tests/unit/adapters.test.ts`, 100 % lines)
 
 - [ ] 12. Phase A, A-12 Fixtures
   - [x] 12.1 `tests/fixtures/sample-repo/` exists
-  - [ ] 12.2 No test reads `sample-repo` at the end of Phase A; the suites use in-memory fixtures. Wired up in Phase B.
+  - [x] 12.2 `sample-repo` is read by `tests/unit/adapters.test.ts`, `scanTargets.test.ts` and `cli.test.ts` (Phases B and C)
   - [ ] 12.3 `tests/fixtures/eol-responses/` was never created; HTTP stubs are inline in the tests
 
 - [x] 13. Phase A, A-13 Build / Verify scripts
   - [x] 13.1 `dev`, `build`, `preview`, `typecheck`, `test`, `test:watch`, `test:coverage`, `verify`
 
-- [ ] 14. Phase B: Public GitHub Integration (local gate green: 346 tests; CI on the fix pending)
+- [x] 14. Phase B: Public GitHub Integration (green in CI on `709e34b`; browser check closed in Phase C)
   - [x] 14.1 `src/core/githubUrl.ts` (strict URL parsing), tested in `tests/unit/githubUrl.test.ts`
   - [x] 14.2 `src/core/archiveLimits.ts` and `src/core/archivePath.ts` (limits, typed errors, safe paths)
   - [x] 14.3 `src/adapters/ZipFileReader.ts`, tested in `tests/unit/zipFileReader.test.ts`
@@ -81,18 +81,20 @@ Phases run in order: A (Core Scaffolding and Pure TypeScript Logic, verified), B
   - [x] 14.7 Repository https://github.com/Dictadoor/obituario and Pages https://dictadoor.github.io/obituario/ (placeholder page)
   - [x] 14.8 `src/adapters/GitHubTreeLoader.ts`: browser transport (commit SHA, recursive tree, raw files pinned to the SHA, per-entry declared-size cap), tested in `tests/integration/githubTreeLoader.test.ts`; download filter `src/core/scanTargets.ts`, tested in `tests/unit/scanTargets.test.ts`
   - [x] 14.9 CI run `46320470416` and Pages run `46320470395` succeeded on `709e34b`, which contains 14.8
-  - [ ] 14.10 Real-browser check of the tree transport against GitHub (needs the Phase C UI)
+  - [x] 14.10 Real-browser check of the tree transport against GitHub: `scripts/browser-smoke.mjs` in Chrome 158 scanned https://github.com/Dictadoor/obituario at `e445536` (59 files, 38 notices). It found and fixed the gzip Content-Length defect; evidence in `docs/evidence/browser-smoke.json`
 
-- [ ] 15. Phase C: Candlelit UI
-  - [ ] 15.1 React app shell with Vite
-  - [ ] 15.2 English / Spanish i18n
-  - [ ] 15.3 CandlelitBroadsheet layout
-  - [ ] 15.4 FindingCard component
-  - [ ] 15.5 MigrationDialog component
-  - [ ] 15.6 API / ZIP / folder input controls
-  - [ ] 15.7 Bundled offline demo (fixture JSON import)
-  - [ ] 15.8 WCAG 2.1 AA colour contrast audit
-  - [ ] 15.9 CLI (`obituario scan <path|url>`)
+- [ ] 15. Phase C: Candlelit UI (local gates green: 522 tests, 92.93 % lines, build and browser check pass; CI on the pushed head pending)
+  - [x] 15.1 React app shell: `src/app/App.tsx`, `main.tsx`, `types.ts`, `scanService.ts`
+  - [x] 15.2 English / Spanish: `src/app/i18n.ts` (key parity enforced by the type and a test), browser-locale detection, stored toggle
+  - [x] 15.3 Broadsheet layout: `src/app/styles.css`, `components/Masthead.tsx`, offline system fonts, 320 px checked in a real browser
+  - [x] 15.4 Notice cards: `components/Notices.tsx` (status word and glyph, countdown, EOL and support dates, file:line pinned to the commit, source)
+  - [x] 15.5 `components/MigrationDialog.tsx` (native modal dialog, safe Markdown renderer `src/app/markdown.tsx`, copy)
+  - [x] 15.6 GitHub URL, ZIP and folder inputs: `components/ScanForm.tsx`, `src/app/browserReaders.ts`
+  - [x] 15.7 Offline demo: `src/app/demo/` runs the real pipeline over a bundled repository with endoflife.date data recorded on 2026-11-29
+  - [x] 15.8 WCAG 2.1 AA colour contrast: `tests/app/contrast.test.ts` checks every text and focus pair in `styles.css`
+  - [x] 15.9 CLI `obituario scan <dir|zip|url> [--json]`, exit codes 0/1/2: `src/cli/run.ts`, `tests/unit/cli.test.ts`; run live against `tests/fixtures/sample-repo`
+  - [x] 15.10 Core fixes found while building C: supported successor targets (`src/core/successor.ts`), .NET cycle naming, Docker image slugs, scan-target filter and bounded reads in the orchestrator, excluded directories skipped by `NodeFileReader`
+  - [ ] 15.11 CI and Pages green on the pushed head, plus the browser check against the deployed Pages URL
 
 - [ ] 16. Phase D: MCP Server and IDE Hook
   - [ ] 16.1 `src/mcp/server.ts` — stdio MCP server

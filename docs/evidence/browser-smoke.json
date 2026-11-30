@@ -1,0 +1,100 @@
+{
+  "appUrl": "http://localhost:4173/obituario/",
+  "repoUrl": "https://github.com/Dictadoor/obituario",
+  "browser": "C:/Program Files/Google/Chrome/Application/chrome.exe",
+  "startedAt": "2026-11-30T00:21:47.295Z",
+  "checks": [
+    {
+      "name": "page title",
+      "ok": true,
+      "title": "Obituario · A candlelit broadsheet of premonitions for your dependencies"
+    },
+    {
+      "name": "demo renders 13 notices",
+      "ok": true,
+      "notices": 13
+    },
+    {
+      "name": "plan names a supported successor, not the last patch",
+      "ok": true
+    },
+    {
+      "name": "Escape closes the dialog",
+      "ok": true
+    },
+    {
+      "name": "Spanish toggle",
+      "ok": true
+    },
+    {
+      "name": "no console or page errors (demo)",
+      "ok": true,
+      "errors": []
+    },
+    {
+      "name": "Spanish detected from browser locale",
+      "ok": true
+    },
+    {
+      "name": "no horizontal scrolling at 320 px",
+      "ok": true,
+      "scroll": 320,
+      "client": 320
+    },
+    {
+      "name": "GitHub scan completed in the browser",
+      "ok": true,
+      "elapsedMs": 4917,
+      "alertText": null,
+      "sourceText": "github.com/Dictadoor/obituario at commit e445536, 59 files read",
+      "notices": 38
+    },
+    {
+      "name": "line links are pinned to a commit SHA",
+      "ok": true,
+      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/e445536022e2147dcaeee0b5d8317bbfe839d1af/tests/fixtures/sample-repo/package.json#L5"
+    },
+    {
+      "name": "contacted api.github.com, raw.githubusercontent.com and endoflife.date",
+      "ok": true,
+      "hostCounts": {
+        "api.github.com": 3,
+        "endoflife.date": 25,
+        "localhost:4173": 3,
+        "raw.githubusercontent.com": 59
+      }
+    },
+    {
+      "name": "never contacted codeload.github.com",
+      "ok": true
+    },
+    {
+      "name": "no failed requests and no Authorization header",
+      "ok": true,
+      "failed": []
+    },
+    {
+      "name": "every HTTP error is an endoflife.date 404 for an untracked product",
+      "ok": true,
+      "expected404": [
+        "/api/actions%2Fcheckout/4.json",
+        "/api/actions%2Fsetup-node/4.json",
+        "/api/actions%2Fconfigure-pages/5.json",
+        "/api/actions%2Fupload-pages-artifact/3.json",
+        "/api/actions%2Fdeploy-pages/4.json",
+        "/api/actions%2Fcheckout/3.json",
+        "/api/actions%2Fsetup-node/3.json"
+      ],
+      "unexpectedStatus": []
+    },
+    {
+      "name": "no console or page errors beyond those 404 logs (GitHub)",
+      "ok": true,
+      "resourceLogs": 7,
+      "otherErrors": []
+    }
+  ],
+  "browserVersion": "158.0.8127.37",
+  "finishedAt": "2026-11-30T00:21:56.077Z",
+  "passed": true
+}
