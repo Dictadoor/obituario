@@ -20,7 +20,7 @@ Built with Kiro for the Kiroween 2026 Costume Contest. MIT licensed.
 | Go | `go.mod` `go` directive |
 | Ruby | `.ruby-version`, `Gemfile` `ruby` |
 | .NET | `*.csproj` and `Directory.Build.props` target frameworks, `global.json` SDK |
-| Containers | `FROM` in `Dockerfile*`, `image:` in `docker-compose*.yml` |
+| Containers | `FROM` in `Dockerfile*`, including `FROM --platform=… image`; `image:` in `compose.yaml`, `compose.yml`, `compose.*.yaml` and `docker-compose*.yml`, quoted or with a trailing comment. Node.js image tags map to the major cycle (`node:18.20.8-alpine` is Node.js 18) |
 | GitHub Actions | `runs-on` runner labels and `uses:` action pins in `.github/workflows/` |
 | AWS Lambda | Runtimes in SAM `template.yaml`, Serverless `serverless.yml`, CDK TypeScript and Terraform |
 | AI models | OpenAI, Anthropic and Google Gemini model IDs in source and config files |
@@ -147,11 +147,11 @@ They are split because Kiro does not pass a save hook's command output to the ag
 
 ## Accessibility
 
-axe-core reports no WCAG 2.2 AA or best-practice violations on the main screen, the scan results or the migration dialog, at 1280 and 320 px. The page works by keyboard alone: a skip link, visible focus on every control, focus moved to the results after a scan, and a modal migration dialog that keeps focus inside, closes with Escape and returns focus to its button. Status is always a word plus a symbol, never colour alone. A unit test checks every text colour pair against WCAG AA contrast. Run the checks with `node scripts/a11y-check.mjs <app-url>`.
+axe-core reports no WCAG 2.2 AA or best-practice violations on the main screen, the ZIP folder question, the scan results or the migration dialog, at 1280 and 320 px. The page works by keyboard alone: a skip link, visible focus on every control, focus moved to the results after a scan, and a modal migration dialog that keeps focus inside, closes with Escape and returns focus to its button. Status is always a word plus a symbol, never colour alone. A unit test checks every text colour pair against WCAG AA contrast. Run the checks with `node scripts/a11y-check.mjs <app-url>`.
 
 ## Known limitations
 
-- **ZIPs made with `git archive`.** GitHub builds its archives with `git archive`, which stores the commit SHA as the ZIP comment. Obituario uses that comment to recognise GitHub archives and strip their single wrapper folder. A ZIP you make yourself with `git archive` carries the same comment. If every file in it sits under one top-level folder whose name contains a hyphen, that folder is removed from the reported paths, so `my-service/Dockerfile` is shown as `Dockerfile:1`. Archives made by other tools are not affected, and neither are archives whose files sit at the top level. This edge case is not handled in this release.
+- **ZIPs with one top-level folder.** GitHub builds its archives with `git archive`, which stores the commit SHA as the ZIP comment, and wraps the files in one folder. A ZIP you make yourself with `git archive` carries the same comment, so the comment alone cannot identify a GitHub download. Obituario removes the folder without asking only when its name ends in that commit's SHA, as GitHub's API zipballs (`owner-repo-<sha7>/`) and commit downloads (`repo-<sha>/`) do. For any other hyphenated folder, such as a branch download (`repo-main/`) or your own `infra-prod/`, the web app asks whether it is GitHub's download folder or part of your repository. The CLI and the MCP `scan_repo` tool can't ask, so they keep the folder in the paths.
 - **GitHub Actions pins** such as `actions/checkout@v3` are always reported as unknown, because endoflife.date does not track actions.
 - **Public repositories only.** GitHub allows 60 anonymous API requests per hour per IP; a browser scan uses two or three. A repository too large for GitHub to list in one response is refused rather than scanned partially.
 - **Runtime versions only.** Obituario checks runtimes, images, runners, Lambda runtimes and model IDs, not package dependency trees.

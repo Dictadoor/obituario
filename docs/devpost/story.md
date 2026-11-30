@@ -48,13 +48,13 @@ The repository includes the recorded evidence for each of these in `docs/evidenc
 
 - **Browsers cannot read GitHub ZIP downloads from another site.** GitHub's ZIP download server answers only its own origin. We measured that, then built a second transport: resolve the ref to a commit SHA, read the file tree from the API, and fetch only the files a scanner can use, all pinned to that commit.
 - **A file that was "too large" at 8 bytes.** GitHub serves small text files gzip-compressed with a larger `Content-Length`. Only a real browser run exposed it; our tests had passed. The size cap now counts decoded bytes as they stream.
-- **Telling GitHub's archive wrapper from a real folder.** We read the commit SHA that `git archive` writes into the ZIP comment, instead of guessing from folder names.
+- **Telling GitHub's archive wrapper from a real folder.** GitHub and a local `git archive` both write the commit SHA into the ZIP comment, so the comment alone is not proof. A folder whose name ends in that SHA is GitHub's and is removed. For anything else, such as `repo-main/` or a real `infra-prod/`, the app asks the user instead of guessing.
 - **Honest migration advice.** "Upgrade to 18.20.8" is not advice for a runtime that died in 2025. Successors are now picked from each product's live release list, and only from versions supported today.
 
 ## Accomplishments we're proud of
 
 - **Evidence for every claim.** Every date on screen comes from a cited source, and every unknown is labelled as unknown.
-- **Tests and checks.** 626 automated tests (93.9 % line coverage), plus real-browser checks of the deployed site: demo, live GitHub scan, an explicit `/tree/<sha>` link that scans the same commit after a reload, ZIP uploads, and plan copy and download.
+- **Tests and checks.** 688 automated tests (95.0 % line coverage), plus real-browser checks of the deployed site: demo, live GitHub scan, an explicit `/tree/<sha>` link that scans the same commit after a reload, ZIP uploads, and plan copy and download.
 - **Kiro integration that actually runs.** A hook and an MCP server, each verified with recorded evidence.
 
 ## What we learned
@@ -67,7 +67,6 @@ The repository includes the recorded evidence for each of these in `docs/evidenc
 
 - Package dependency trees, not just runtimes.
 - A GitHub Action that posts the broadsheet on pull requests.
-- Handling locally made `git archive` ZIPs whose files share one hyphenated top-level folder. It is documented as a known limitation in this release.
 
 ## Built with
 
