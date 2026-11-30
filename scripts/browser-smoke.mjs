@@ -37,6 +37,16 @@ if (!executablePath) {
   process.exit(2);
 }
 
+/** Sets the ZIP file comment, as `git archive` does with the commit ID. fflate writes an empty one. */
+function withZipComment(zip, comment) {
+  const bytes = strToU8(comment);
+  const out = new Uint8Array(zip.length + bytes.length);
+  out.set(zip);
+  new DataView(out.buffer).setUint16(zip.length - 22 + 20, bytes.length, true);
+  out.set(bytes, zip.length);
+  return out;
+}
+
 mkdirSync('docs/evidence', { recursive: true });
 const report = { appUrl, repoUrl, browser: executablePath, startedAt: new Date().toISOString(), checks: [] };
 const check = (name, ok, detail = {}) => report.checks.push({ name, ok: Boolean(ok), ...detail });
@@ -181,6 +191,77 @@ try {
     });
     await page.close();
     rmSync(zipPath, { force: true });
+  }
+
+  // ── QA audit, finding 4: a local git archive keeps infra-prod/ after the user answers ──
+  {
+    // What `git archive --format=zip HEAD` writes for a repository whose only
+    // top-level folder is infra-prod/: no prefix, and the commit SHA as the ZIP comment.
+    const zipPath = join(tmpdir(), `obituario-infra-prod-${process.pid}.zip`);
+    writeFileSync(zipPath, withZipComment(zipSync({ 'infra-prod/Dockerfile': strToU8('FROM node:18-alpine\n') }), 'e445536022e2147dcaeee0b5d8317bbfe839d1af'));
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    await page.locator('input[type="file"][accept*=".zip"]').setInputFiles(zipPath);
+    const question = page.getByRole('region', { name: 'Is this folder part of your repository?' });
+    await question.waitFor({ timeout: 30000 });
+    const asked = await question.innerText();
+    await question.getByRole('button', { name: 'Part of my repository: keep it' }).click();
+    await page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 30000 });
+    const locations = await page.locator('.notice__locations').allInnerTexts();
+    check('local git archive ZIP: asks about infra-prod/, and "keep" reports infra-prod/Dockerfile:1',
+      asked.includes('“infra-prod/”') && locations.length === 1 && locations[0] === 'infra-prod/Dockerfile:1', { asked, locations });
+    await page.close();
+    rmSync(zipPath, { force: true });
+  }
+
+  // ── QA audit, finding 4: a real GitHub branch download is unwrapped after the user answers ──
+  {
+    const archiveUrl = `${repoUrl}/archive/refs/heads/main.zip`;
+    const response = await fetch(archiveUrl, { redirect: 'follow' });
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const zipPath = join(tmpdir(), `obituario-branch-archive-${process.pid}.zip`);
+    writeFileSync(zipPath, bytes);
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    await page.locator('input[type="file"][accept*=".zip"]').setInputFiles(zipPath);
+    const question = page.getByRole('region', { name: 'Is this folder part of your repository?' });
+    await question.waitFor({ timeout: 30000 });
+    const asked = await question.innerText();
+    await question.getByRole('button', { name: 'GitHub download folder: remove it' }).click();
+    await page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 60000 });
+    const locations = (await page.locator('.notice__locations').allInnerTexts()).flatMap(t => t.split('\n'));
+    const wrapped = locations.filter(l => /^obituario-main\//.test(l));
+    check('real GitHub branch download: asks about obituario-main/, and "remove" keeps repository paths',
+      response.ok && asked.includes('“obituario-main/”') && wrapped.length === 0 && locations.includes('tests/fixtures/sample-repo/.nvmrc:1'), {
+        archiveUrl, status: response.status, bytes: bytes.length, asked, wrapped, sample: locations.slice(0, 4),
+      });
+    await page.close();
+    rmSync(zipPath, { force: true });
+  }
+
+  // ── QA audit, finding 1: the public Docker tutorial reports Node.js 18 at Dockerfile:8 ──
+  {
+    const sha = '2fc666a7bcdcf7b80624926413bdc2013849e728';
+    const link = `${appUrl}?repo=docker/getting-started/tree/${sha}`;
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+    await page.goto(link, { waitUntil: 'domcontentloaded' });
+    const outcome = await Promise.race([
+      page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 120000 }).then(() => 'notices'),
+      page.getByRole('alert').waitFor({ timeout: 120000 }).then(() => 'alert'),
+    ]);
+    const source = outcome === 'notices' ? await page.locator('.notices__source').innerText() : await page.getByRole('alert').innerText();
+    const node = page.getByRole('article', { name: 'nodejs 18 Container base image' });
+    const found = outcome === 'notices' && (await node.count()) === 1;
+    const location = found ? await node.locator('.notice__locations').innerText() : null;
+    const href = found ? await node.locator('.notice__locations a').first().getAttribute('href') : null;
+    const status = found ? await node.locator('.notice__status').innerText() : null;
+    const countdown = found ? await node.locator('.notice__countdown').innerText() : null;
+    await page.screenshot({ path: 'docs/evidence/docker-tutorial-1280.png' });
+    check('docker/getting-started@2fc666a: Node.js 18 at Dockerfile:8, linked to that line at that commit',
+      found && location === 'Dockerfile:8' && href === `https://github.com/docker/getting-started/blob/${sha}/Dockerfile#L8` && source.includes('at commit 2fc666a'), {
+        link, source, location, href, status, countdown, notices: await page.getByRole('article').count(),
+      });
+    await page.close();
   }
 
   // ── A commit-SHA deep link survives a reload (audit regression) ──

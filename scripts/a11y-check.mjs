@@ -13,7 +13,28 @@
 
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { rmSync } from 'node:fs';
+import { strToU8, zipSync } from 'fflate';
 import { chromium } from 'playwright-core';
+
+/**
+ * A ZIP shaped like a local `git archive` of a repository whose only folder is
+ * infra-prod/: the commit SHA as the ZIP comment. The app asks about the folder.
+ */
+function ambiguousZip() {
+  const zip = zipSync({ 'infra-prod/Dockerfile': strToU8('FROM node:18-alpine\n') });
+  const comment = strToU8('e445536022e2147dcaeee0b5d8317bbfe839d1af');
+  const out = new Uint8Array(zip.length + comment.length);
+  out.set(zip);
+  new DataView(out.buffer).setUint16(zip.length - 2, comment.length, true);
+  out.set(comment, zip.length);
+  const path = join(tmpdir(), `obituario-a11y-${process.pid}.zip`);
+  writeFileSync(path, out);
+  return path;
+}
+const QUESTION = 'Is this folder part of your repository?';
 
 const appUrl = process.argv[2];
 if (!appUrl) {
@@ -84,6 +105,7 @@ async function focused(page) {
   });
 }
 
+const zipPath = ambiguousZip();
 const browser = await chromium.launch({ executablePath, headless: true });
 try {
   report.browserVersion = browser.version();
@@ -92,6 +114,14 @@ try {
     const page = await browser.newPage({ viewport: { width, height: 900 }, locale: 'en-US' });
     await page.goto(appUrl, { waitUntil: 'networkidle' });
     await axe(page, `main screen at ${width} px`);
+    // The question shown for a ZIP whose single top-level folder may be GitHub's wrapper.
+    await page.locator('input[type="file"][accept*=".zip"]').setInputFiles(zipPath);
+    await page.getByRole('region', { name: QUESTION }).waitFor({ timeout: 15000 });
+    await axe(page, `ZIP folder question at ${width} px`);
+    if (width === 320) {
+      const w = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
+      check('no horizontal scrolling with the ZIP folder question at 320 px', w.scroll <= w.client, w);
+    }
     await page.getByRole('button', { name: 'Read the demo edition' }).click();
     await page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 15000 });
     await axe(page, `scan results at ${width} px`);
@@ -199,6 +229,26 @@ try {
   const afterClose = await focused(page);
   check('the Close button closes the dialog and returns focus', (await page.getByRole('dialog').count()) === 0 && afterClose.name === returned.name, afterClose);
 
+  // The ZIP folder question with the keyboard: focus lands on it, its buttons
+  // are reachable with Tab and show focus, and Enter answers it.
+  await page.goto(appUrl, { waitUntil: 'networkidle' });
+  await page.locator('input[type="file"][accept*=".zip"]').setInputFiles(zipPath);
+  await page.getByRole('region', { name: QUESTION }).waitFor({ timeout: 15000 });
+  await page.waitForTimeout(100);
+  const onQuestion = await page.evaluate(() => document.activeElement?.getAttribute('aria-labelledby') === 'zip-root-heading');
+  check('the ZIP folder question receives focus when it appears', onQuestion, { onQuestion });
+  const answers = [];
+  for (let i = 0; i < 2; i += 1) {
+    await page.keyboard.press('Tab');
+    answers.push(await focused(page));
+  }
+  check('Tab reaches both answers in order, each with a visible focus ring',
+    answers[0]?.name === 'GitHub download folder: remove it' && answers[1]?.name === 'Part of my repository: keep it' && answers.every(a => a.indicator), { answers });
+  await page.keyboard.press('Enter');
+  await page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 15000 });
+  const answered = await page.locator('.notice__locations').allInnerTexts();
+  check('Enter on "keep it" scans with infra-prod/ kept', answered.length === 1 && answered[0] === 'infra-prod/Dockerfile:1', { answered });
+
   // Language toggle with the keyboard.
   await page.getByRole('button', { name: 'Español' }).focus();
   await page.keyboard.press('Space');
@@ -207,6 +257,7 @@ try {
   await page.close();
 } finally {
   await browser.close();
+  rmSync(zipPath, { force: true });
 }
 
 report.finishedAt = new Date().toISOString();
