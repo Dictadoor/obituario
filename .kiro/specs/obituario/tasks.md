@@ -83,7 +83,7 @@ Phases run in order: A (Core Scaffolding and Pure TypeScript Logic, verified), B
   - [x] 14.9 CI run `46320470416` and Pages run `46320470395` succeeded on `709e34b`, which contains 14.8
   - [x] 14.10 Real-browser check of the tree transport against GitHub: `scripts/browser-smoke.mjs` in Chrome 158 scanned https://github.com/Dictadoor/obituario at `e445536` (59 files, 38 notices). It found and fixed the gzip Content-Length defect; evidence in `docs/evidence/browser-smoke.json`
 
-- [ ] 15. Phase C: Candlelit UI (local gates green: 522 tests, 92.93 % lines, build and browser check pass; CI on the pushed head pending)
+- [x] 15. Phase C: Candlelit UI (522 tests, 92.93 % lines; CI, Pages and deployed browser check green on `23c3643`)
   - [x] 15.1 React app shell: `src/app/App.tsx`, `main.tsx`, `types.ts`, `scanService.ts`
   - [x] 15.2 English / Spanish: `src/app/i18n.ts` (key parity enforced by the type and a test), browser-locale detection, stored toggle
   - [x] 15.3 Broadsheet layout: `src/app/styles.css`, `components/Masthead.tsx`, offline system fonts, 320 px checked in a real browser
@@ -94,7 +94,7 @@ Phases run in order: A (Core Scaffolding and Pure TypeScript Logic, verified), B
   - [x] 15.8 WCAG 2.1 AA colour contrast: `tests/app/contrast.test.ts` checks every text and focus pair in `styles.css`
   - [x] 15.9 CLI `obituario scan <dir|zip|url> [--json]`, exit codes 0/1/2: `src/cli/run.ts`, `tests/unit/cli.test.ts`; run live against `tests/fixtures/sample-repo`
   - [x] 15.10 Core fixes found while building C: supported successor targets (`src/core/successor.ts`), .NET cycle naming, Docker image slugs, scan-target filter and bounded reads in the orchestrator, excluded directories skipped by `NodeFileReader`
-  - [ ] 15.11 CI and Pages green on the pushed head, plus the browser check against the deployed Pages URL
+  - [x] 15.11 CI run `46329606541` and Pages run `46329606549` succeeded on `23c3643`; browser check against https://dictadoor.github.io/obituario/ passed 15 of 15 (90 files, 38 notices)
 
 - [ ] 16. Phase D: MCP Server and IDE Hook
   - [ ] 16.1 `src/mcp/server.ts` — stdio MCP server

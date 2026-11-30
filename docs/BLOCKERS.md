@@ -5,7 +5,7 @@
 
 ## Current state
 
-No blocker. Local Phase C gates pass. Publication of Phase C (push, then CI and Pages on the new head, then the browser check against the deployed URL) is the remaining step and is recorded in `docs/overnight-report.md` once done.
+No blocker. Phase C is green locally, in CI (run `46329606541`), on Pages (run `46329606549`) and in a real browser against the deployed https://dictadoor.github.io/obituario/ (15 of 15 checks), all on `23c3643`.
 
 ## Closed in Phase C
 

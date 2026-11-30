@@ -2,7 +2,7 @@
 
 Date: 2026-11-29, updated 2026-11-30 (UTC)
 
-Phases completed: A [x] B [x] C [ ] (local gates and real-browser check green; publication below) D [ ] E [ ]
+Phases completed: A [x] B [x] C [x] (green locally, in CI, on Pages and in a real browser on `23c3643`) D [ ] E [ ]
 
 ## Phase C: candlelit UI and CLI
 
@@ -20,7 +20,7 @@ Core defects found while building C and fixed (details in `docs/BLOCKERS.md`): g
 
 Browser CORS, measured with an `Origin` header: endoflife.date, `api.github.com` trees and `raw.githubusercontent.com` at a full SHA all answer `Access-Control-Allow-Origin: *`.
 
-Not yet done for C: push, CI and Pages on the new head, and the browser check against https://dictadoor.github.io/obituario/.
+Published: commits `1d87411` (core fixes), `0c0d026` (gzip cap fix), `2fe34ed` (UI), `4d1ed1b` (CLI), `23c3643` (browser check and evidence), pushed as `e445536..23c3643`. CI run `46329606541` and Pages run `46329606549` succeeded on `23c3643`. The browser check against the deployed https://dictadoor.github.io/obituario/ passed 15 of 15: the live app scanned its own repository at `23c3643` (90 files, 38 notices, about 8 s; hosts `api.github.com` 3, `raw.githubusercontent.com` 90, `endoflife.date` 25, `dictadoor.github.io` 3). `docs/evidence/` holds that run.
 
 ## First publication (origin/main was `2e34ef0`; see the CORS fix section for the current head)
 
@@ -75,4 +75,4 @@ Kiro IDE authored the specs, steering, scaffold, lifecycle core, scanners, adapt
 
 ## Next
 
-Publish Phase C and confirm CI, Pages and the deployed browser check. Then Phase D (MCP server and PostFileSave hook).
+Phase D: the stdio MCP server (`scan_repo`, `check_eol`, `check_text`) and the PostFileSave hook, with in-Kiro evidence.
