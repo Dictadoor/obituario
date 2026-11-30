@@ -1,0 +1,226 @@
+{
+  "appUrl": "http://localhost:4173/obituario/",
+  "startedAt": "2026-11-30T03:35:33.251Z",
+  "checks": [
+    {
+      "name": "axe: main screen at 1280 px has no violations",
+      "ok": true,
+      "detail": {
+        "passes": 42,
+        "violations": []
+      }
+    },
+    {
+      "name": "axe: scan results at 1280 px has no violations",
+      "ok": true,
+      "detail": {
+        "passes": 47,
+        "violations": []
+      }
+    },
+    {
+      "name": "axe: migration dialog at 1280 px has no violations",
+      "ok": true,
+      "detail": {
+        "passes": 24,
+        "violations": []
+      }
+    },
+    {
+      "name": "axe: main screen at 320 px has no violations",
+      "ok": true,
+      "detail": {
+        "passes": 42,
+        "violations": []
+      }
+    },
+    {
+      "name": "axe: scan results at 320 px has no violations",
+      "ok": true,
+      "detail": {
+        "passes": 47,
+        "violations": []
+      }
+    },
+    {
+      "name": "no horizontal scrolling with results at 320 px",
+      "ok": true,
+      "detail": {
+        "scroll": 320,
+        "client": 320
+      }
+    },
+    {
+      "name": "axe: migration dialog at 320 px has no violations",
+      "ok": true,
+      "detail": {
+        "passes": 24,
+        "violations": []
+      }
+    },
+    {
+      "name": "migration dialog fits inside 320 px",
+      "ok": true,
+      "detail": {
+        "left": 19,
+        "right": 301,
+        "viewport": 320
+      }
+    },
+    {
+      "name": "first Tab focuses the skip link, with a visible focus ring",
+      "ok": true,
+      "detail": {
+        "tag": "a",
+        "type": null,
+        "name": "Skip to the notices",
+        "indicator": true,
+        "shownOn": null,
+        "inDialog": false
+      }
+    },
+    {
+      "name": "skip link moves focus to the main content",
+      "ok": true,
+      "detail": {
+        "afterSkip": "main"
+      }
+    },
+    {
+      "name": "tab order follows the visual order",
+      "ok": true,
+      "detail": {
+        "names": [
+          "Skip to the notices",
+          "English",
+          "Español",
+          "Public GitHub repository",
+          "ZIP archive",
+          "Folder",
+          "Read the demo edition"
+        ]
+      }
+    },
+    {
+      "name": "every focus stop shows a visible focus indicator",
+      "ok": true,
+      "detail": {
+        "withoutRing": []
+      }
+    },
+    {
+      "name": "the hidden file inputs show focus on their own label",
+      "ok": true,
+      "detail": {
+        "zip": {
+          "tag": "input",
+          "type": "file",
+          "name": "ZIP archive",
+          "indicator": true,
+          "shownOn": "ZIP archive",
+          "inDialog": false
+        },
+        "folder": {
+          "tag": "input",
+          "type": "file",
+          "name": "Folder",
+          "indicator": true,
+          "shownOn": "Folder",
+          "inDialog": false
+        }
+      }
+    },
+    {
+      "name": "after a scan, focus moves to the Notices heading",
+      "ok": true,
+      "detail": {
+        "onResults": "Notices"
+      }
+    },
+    {
+      "name": "opening the plan moves focus into the dialog",
+      "ok": true,
+      "detail": {
+        "tag": "a",
+        "type": null,
+        "name": "https://endoflife.date/nodejs",
+        "indicator": true,
+        "shownOn": null,
+        "inDialog": true
+      }
+    },
+    {
+      "name": "Tab and Shift+Tab never reach page content behind the dialog",
+      "ok": true,
+      "detail": {
+        "stops": [
+          "Copy as Markdown",
+          "Download Markdown",
+          "Close",
+          "(browser toolbar)",
+          "https://endoflife.date/nodejs",
+          "Copy as Markdown",
+          "Download Markdown",
+          "Close",
+          "Download Markdown",
+          "Copy as Markdown",
+          "https://endoflife.date/nodejs"
+        ],
+        "escaped": []
+      }
+    },
+    {
+      "name": "every focus stop in the dialog shows a visible focus indicator",
+      "ok": true,
+      "detail": {
+        "dialogNoRing": []
+      }
+    },
+    {
+      "name": "the dialog is modal (background inert)",
+      "ok": true,
+      "detail": {
+        "inert": "modal"
+      }
+    },
+    {
+      "name": "Escape closes the dialog",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "focus returns to the button that opened the dialog",
+      "ok": true,
+      "detail": {
+        "tag": "button",
+        "type": "button",
+        "name": "Read the migration plan for nodejs 18, Node.js runtime",
+        "indicator": true,
+        "shownOn": null,
+        "inDialog": false
+      }
+    },
+    {
+      "name": "the Close button closes the dialog and returns focus",
+      "ok": true,
+      "detail": {
+        "tag": "button",
+        "type": "button",
+        "name": "Read the migration plan for nodejs 18, Node.js runtime",
+        "indicator": true,
+        "shownOn": null,
+        "inDialog": false
+      }
+    },
+    {
+      "name": "the language toggle works from the keyboard and sets <html lang>",
+      "ok": true,
+      "detail": {
+        "lang": "es"
+      }
+    }
+  ],
+  "browserVersion": "158.0.8127.37",
+  "finishedAt": "2026-11-30T03:35:40.170Z",
+  "passed": true
+}
