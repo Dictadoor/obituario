@@ -1,0 +1,526 @@
+/*
+ * Obituario – candlelit broadsheet.
+ *
+ * All colours are the custom properties below. tests/unit/contrast.test.ts
+ * reads this block and checks every text/background pair against WCAG 2.1 AA
+ * (4.5:1 for text). Status is always shown as a word plus a glyph, never by
+ * colour alone. No web fonts are loaded, so the page works offline.
+ */
+
+:root {
+  --night: #120d09;
+  --night-raised: #1d1610;
+  --candle: #f0c674;
+  --smoke: #cbb89a;
+  --paper: #f3e9d2;
+  --paper-deep: #e8dabb;
+  --ink: #1f1813;
+  --ink-muted: #4a3f35;
+  --rule: #8a7660;
+  --link: #5a2a82;
+  --focus: #5a2a82;
+  --field: #fffaf0;
+  --status-dead: #7a1212;
+  --status-critical: #8a3300;
+  --status-endangered: #6b5000;
+  --status-alive: #1d5a34;
+  --status-unknown: #4a4540;
+
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman', serif;
+  --mono: ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 100%;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse 60rem 40rem at 50% -10rem, rgb(240 198 116 / 0.18), transparent 70%),
+    var(--night);
+  color: var(--smoke);
+  font-family: var(--serif);
+  line-height: 1.55;
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 0.15em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.page {
+  padding: clamp(0.5rem, 3vw, 2.5rem);
+}
+
+.skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: -4rem;
+  z-index: 10;
+  padding: 0.5rem 0.75rem;
+  background: var(--candle);
+  color: var(--night);
+  font-weight: 700;
+}
+
+.skip-link:focus {
+  top: 0.75rem;
+  outline-color: var(--candle);
+}
+
+.sheet {
+  max-width: 72rem;
+  margin: 0 auto;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  box-shadow: 0 0 4rem rgb(240 198 116 / 0.12), 0 1.5rem 3rem rgb(0 0 0 / 0.55);
+  padding: clamp(1rem, 4vw, 3rem);
+}
+
+/* ── Masthead ─────────────────────────────────────────────── */
+
+.masthead {
+  text-align: center;
+  border-bottom: 4px double var(--ink);
+  padding-bottom: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.masthead__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+
+.masthead__edition {
+  margin: 0;
+  font-variant: small-caps;
+  letter-spacing: 0.05em;
+}
+
+.masthead__title {
+  margin: 0.75rem 0 0.25rem;
+  font-size: clamp(2.25rem, 9vw, 5rem);
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-variant: small-caps;
+}
+
+.masthead__tagline {
+  margin: 0;
+  font-style: italic;
+  color: var(--ink-muted);
+  font-size: clamp(1rem, 2.6vw, 1.25rem);
+}
+
+.lang {
+  display: inline-flex;
+  border: 1px solid var(--ink);
+}
+
+.lang__button {
+  font: inherit;
+  font-size: 0.875rem;
+  padding: 0.35rem 0.75rem;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  border: 0;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.lang__button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ── Shared ───────────────────────────────────────────────── */
+
+.section-title {
+  margin: 0 0 0.75rem;
+  font-size: clamp(1.25rem, 3.5vw, 1.75rem);
+  font-variant: small-caps;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid var(--ink);
+}
+
+.field-label {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 0.35rem;
+}
+
+.hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  font-weight: 700;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: center;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--paper-deep);
+}
+
+.button--primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.button--primary:hover:not(:disabled) {
+  background: var(--ink-muted);
+}
+
+.button:disabled,
+fieldset:disabled .button {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* The file inputs are visually hidden; show their focus on the visible label. */
+.visually-hidden-file:focus-visible + .button {
+  outline: 3px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* ── Intake ───────────────────────────────────────────────── */
+
+.intake {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.intake__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.intake__row input[type='text'] {
+  flex: 1 1 16rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  color: var(--ink);
+  background: var(--field);
+  border: 2px solid var(--ink);
+}
+
+.intake__row input[type='text']::placeholder {
+  color: var(--ink-muted);
+}
+
+.intake__local {
+  border: 1px solid var(--rule);
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.intake__local legend {
+  padding: 0 0.25rem;
+}
+
+.visually-hidden-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.button--file {
+  cursor: pointer;
+}
+
+.status-line {
+  min-height: 1.5em;
+  margin: 1rem 0;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+.alert {
+  border: 2px solid var(--status-dead);
+  border-left-width: 0.5rem;
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+  color: var(--status-dead);
+  font-weight: 700;
+}
+
+.alert p {
+  margin: 0;
+}
+
+/* ── Notices ──────────────────────────────────────────────── */
+
+.notices {
+  margin-top: 1.5rem;
+}
+
+.notices__head p {
+  margin: 0.25rem 0;
+  color: var(--ink-muted);
+}
+
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 1.5rem;
+}
+
+.tally__item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid currentColor;
+  font-weight: 700;
+}
+
+.tally__count {
+  font-size: 1.25rem;
+}
+
+.notices__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+}
+
+.notices__empty {
+  font-style: italic;
+}
+
+.notices__again {
+  margin-top: 1.5rem;
+}
+
+.notice {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem;
+  border-top: 3px solid currentColor;
+  border-bottom: 1px solid var(--rule);
+  background: var(--paper);
+}
+
+.notice > :not(.notice__status) {
+  color: var(--ink);
+}
+
+.notice__status {
+  margin: 0;
+  font-variant: small-caps;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.notice__title {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.notice__kind {
+  margin: 0;
+  font-style: italic;
+  color: var(--ink-muted) !important;
+}
+
+.notice__countdown {
+  margin: 0.25rem 0;
+  font-weight: 700;
+}
+
+.notice__facts {
+  margin: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.notice__facts > div {
+  display: grid;
+  grid-template-columns: minmax(7rem, auto) 1fr;
+  gap: 0.5rem;
+}
+
+.notice__facts dt {
+  color: var(--ink-muted);
+}
+
+.notice__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.notice__locations {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.875em;
+}
+
+.notice__plan {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+.status--dead { color: var(--status-dead); }
+.status--critical { color: var(--status-critical); }
+.status--endangered { color: var(--status-endangered); }
+.status--alive { color: var(--status-alive); }
+.status--unknown { color: var(--status-unknown); }
+
+/* ── Migration dialog ─────────────────────────────────────── */
+
+.plan {
+  width: min(44rem, calc(100vw - 1.5rem));
+  max-height: calc(100vh - 2rem);
+  padding: 0;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.plan::backdrop {
+  background: rgb(18 13 9 / 0.8);
+}
+
+.plan__sheet {
+  padding: clamp(1rem, 4vw, 2rem);
+}
+
+.plan__title {
+  margin: 0;
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.plan__body {
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+
+.plan__body h3 {
+  font-size: 1.125rem;
+}
+
+.plan__body blockquote {
+  margin: 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--rule);
+  color: var(--ink-muted);
+}
+
+.plan__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.plan__copy-status {
+  min-height: 1.5em;
+  margin: 0.5rem 0 0;
+  color: var(--ink-muted);
+}
+
+/* ── Colophon ─────────────────────────────────────────────── */
+
+.colophon {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 4px double var(--ink);
+  font-size: 0.9375rem;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.colophon p {
+  margin: 0.25rem 0;
+}
+
+/* ── Candlelight ──────────────────────────────────────────── */
+
+.masthead__candle {
+  display: inline-block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .masthead__candle {
+    animation: flicker 3.2s ease-in-out infinite;
+  }
+
+  @keyframes flicker {
+    0%, 100% { opacity: 1; transform: rotate(0deg); }
+    40% { opacity: 0.82; transform: rotate(-2deg); }
+    60% { opacity: 0.95; transform: rotate(1.5deg); }
+  }
+}
+
+@media (forced-colors: active) {
+  .tally__item,
+  .notice {
+    border-color: CanvasText;
+  }
+}
+
+@media print {
+  body { background: #fff; }
+  .sheet { box-shadow: none; border: 0; }
+  .intake, .notices__again, .notice__plan, .lang { display: none; }
+}

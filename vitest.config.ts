@@ -8,21 +8,25 @@ export default defineConfig({
       '@adapters': resolve(__dirname, 'src/adapters'),
     },
   },
+  esbuild: {
+    jsx: 'automatic',
+  },
   test: {
     globals: true,
     environment: 'node',
-    include: ['tests/**/*.test.ts', 'tests/contracts/scanner.contract.ts'],
+    include: ['tests/**/*.test.ts', 'tests/**/*.test.tsx', 'tests/contracts/scanner.contract.ts'],
     coverage: {
       provider: 'v8',
-      include: ['src/core/**', 'src/adapters/**'],
-      exclude: ['src/app/**'],
+      // The UI and CLI are measured too. Only the two thin entry points are excluded.
+      include: ['src/core/**', 'src/adapters/**', 'src/app/**', 'src/cli/**'],
+      exclude: ['src/app/main.tsx', 'src/app/vite-env.d.ts', 'src/cli/obituario.ts'],
       thresholds: {
         lines: 80,
         functions: 80,
         branches: 75,
         statements: 80,
       },
-      reporter: ['text', 'lcov', 'html'],
+      reporter: ['text', 'lcov', 'html', 'json-summary'],
     },
   },
 });

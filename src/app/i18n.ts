@@ -1,0 +1,265 @@
+/**
+ * Obituario – UI messages in English and Spanish (NFR-07).
+ *
+ * `es` is typed as `Messages` (the shape of `en`), so a missing, extra or
+ * mistyped key is a compile error. Migration plans themselves are EARS
+ * requirements generated in English by the core; the dialog says so.
+ */
+
+import type { ArchiveErrorCode } from '../core/archiveLimits.js';
+import type { Ecosystem, EolStatus } from '../core/models.js';
+
+export type Locale = 'en' | 'es';
+export const LOCALES: readonly Locale[] = ['en', 'es'];
+export const LOCALE_STORAGE_KEY = 'obituario.locale';
+
+/** First supported language in the browser's preference list, else English. */
+export function detectLocale(languages: readonly string[] | undefined): Locale {
+  for (const tag of languages ?? []) {
+    const base = tag.toLowerCase().split('-')[0];
+    if (base === 'es') return 'es';
+    if (base === 'en') return 'en';
+  }
+  return 'en';
+}
+
+/** Reads a stored choice; storage can be missing or throw (private browsing). */
+export function readStoredLocale(storage: Pick<Storage, 'getItem'> | undefined): Locale | null {
+  try {
+    const value = storage?.getItem(LOCALE_STORAGE_KEY);
+    return value === 'en' || value === 'es' ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export function storeLocale(storage: Pick<Storage, 'setItem'> | undefined, locale: Locale): void {
+  try {
+    storage?.setItem(LOCALE_STORAGE_KEY, locale);
+  } catch {
+    // Not persisting the choice is harmless.
+  }
+}
+
+const enPlural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+const esPlural = enPlural;
+
+const en = {
+  skipLink: 'Skip to the notices',
+  title: 'Obituario',
+  tagline: 'A candlelit broadsheet of premonitions for your dependencies',
+  edition: (date: string) => `Evening edition · ${date}`,
+  languageLabel: 'Language',
+  languageNames: { en: 'English', es: 'Español' } satisfies Record<Locale, string>,
+  form: {
+    heading: 'Bring a repository to the reading',
+    githubLabel: 'Public GitHub repository',
+    githubPlaceholder: 'https://github.com/owner/repo',
+    githubHint: 'Public repositories only. Files are read from GitHub at one fixed commit, without any token.',
+    githubSubmit: 'Read the omens',
+    localHeading: 'Or read from this computer',
+    zipLabel: 'ZIP archive',
+    folderLabel: 'Folder',
+    localHint: 'Read inside this browser. Nothing is uploaded.',
+    demo: 'Read the demo edition',
+    demoHint: 'Works offline, with lifecycle data recorded from endoflife.date.',
+  },
+  phase: {
+    fetching: 'Fetching the repository from GitHub…',
+    reading: 'Reading the files…',
+    consulting: 'Consulting endoflife.date and provider calendars…',
+  } satisfies Record<'fetching' | 'reading' | 'consulting', string>,
+  status: {
+    dead: 'Deceased',
+    critical: 'Critical',
+    endangered: 'Endangered',
+    alive: 'Alive',
+    unknown: 'Unknown',
+  } satisfies Record<EolStatus, string>,
+  ecosystem: {
+    nodejs: 'Node.js runtime',
+    python: 'Python runtime',
+    go: 'Go toolchain',
+    ruby: 'Ruby runtime',
+    dotnet: '.NET runtime',
+    docker: 'Container base image',
+    'github-actions': 'GitHub Actions',
+    'aws-lambda': 'AWS Lambda runtime',
+    'ai-model': 'AI model',
+  } satisfies Record<Ecosystem, string>,
+  results: {
+    heading: 'Notices',
+    examined: (n: number) => `${enPlural(n, 'declaration', 'declarations')} examined`,
+    empty: 'No runtime, image, workflow or model declarations were found.',
+    again: 'Read another repository',
+    summaryLabel: 'Notices by status',
+  },
+  countdown: {
+    diedAgo: (n: number) => `Died ${enPlural(n, 'day', 'days')} ago`,
+    today: 'Reaches end of life today',
+    remain: (n: number) => `${enPlural(n, 'day', 'days')} remain`,
+    deadUndated: 'End of life confirmed; date not recorded',
+    noEolPlanned: 'No end of life announced',
+    noData: 'No lifecycle data found',
+  },
+  finding: {
+    eol: 'End of life',
+    supportUntil: 'Active support until',
+    supportEnded: 'Active support ended',
+    declaredAt: 'Declared at',
+    source: 'Source',
+    plan: 'Read the migration plan',
+    planFor: (name: string, kind: string) => `Read the migration plan for ${name}, ${kind}`,
+  },
+  dialog: {
+    title: (name: string) => `Migration plan: ${name}`,
+    note: 'Requirements in EARS notation, written in English.',
+    copy: 'Copy as Markdown',
+    copied: 'Copied to the clipboard',
+    copyFailed: 'Copy failed; select the text instead',
+    close: 'Close',
+  },
+  source: {
+    github: (repo: string, sha: string, files: number) =>
+      `github.com/${repo} at commit ${sha}, ${enPlural(files, 'file', 'files')} read`,
+    zip: (name: string) => `ZIP archive ${name}`,
+    folder: (name: string) => `Folder ${name}`,
+    demo: (name: string, date: string) => `Demo edition: ${name}. Lifecycle data recorded on ${date}.`,
+  },
+  errors: {
+    invalidUrl: 'That is not a public GitHub repository URL. Use https://github.com/owner/repo.',
+    unexpected: 'Something went wrong while reading the omens. Try again.',
+    rateLimitedUntil: (when: string) => `GitHub’s hourly limit for anonymous requests is used up. Try again after ${when}.`,
+    archive: {
+      'invalid-zip': 'That file is not a valid ZIP archive.',
+      'unsafe-path': 'The archive contains an unsafe file path, so it was not read.',
+      'archive-too-large': 'The archive, or a file in it, is larger than allowed (50 MB per archive, or larger than GitHub listed).',
+      'too-many-entries': 'The repository has too many files to read here.',
+      'uncompressed-too-large': 'The repository expands to more than the 100 MB limit.',
+      'tree-truncated': 'GitHub returned an incomplete file list for this repository, so it cannot be read reliably here. Download it as a ZIP instead.',
+      'invalid-response': 'GitHub returned an unexpected answer.',
+      'not-found': 'Repository or branch not found. Only public repositories can be read.',
+      'rate-limited': 'GitHub’s hourly limit for anonymous requests is used up. Try again later.',
+      'http-error': 'GitHub could not answer right now. Try again later.',
+      network: 'Could not reach GitHub. Check the connection.',
+      timeout: 'GitHub took too long to answer.',
+    } satisfies Record<ArchiveErrorCode, string>,
+  },
+  footer: {
+    sources: 'Dates come only from endoflife.date and official provider calendars. Missing data is shown as unknown, never guessed.',
+    privacy: 'No account, no tracking. Local files never leave this browser.',
+    made: 'Made for Kiroween 2026.',
+  },
+};
+
+export type Messages = typeof en;
+
+const es: Messages = {
+  skipLink: 'Saltar a las esquelas',
+  title: 'Obituario',
+  tagline: 'Un periódico a la luz de las velas con premoniciones para tus dependencias',
+  edition: (date: string) => `Edición vespertina · ${date}`,
+  languageLabel: 'Idioma',
+  languageNames: { en: 'English', es: 'Español' },
+  form: {
+    heading: 'Trae un repositorio a la lectura',
+    githubLabel: 'Repositorio público de GitHub',
+    githubPlaceholder: 'https://github.com/propietario/repositorio',
+    githubHint: 'Solo repositorios públicos. Los archivos se leen de GitHub en un único commit fijo, sin ningún token.',
+    githubSubmit: 'Leer los presagios',
+    localHeading: 'O leer desde este equipo',
+    zipLabel: 'Archivo ZIP',
+    folderLabel: 'Carpeta',
+    localHint: 'Se lee dentro de este navegador. No se sube nada.',
+    demo: 'Leer la edición de demostración',
+    demoHint: 'Funciona sin conexión, con datos de ciclo de vida registrados de endoflife.date.',
+  },
+  phase: {
+    fetching: 'Obteniendo el repositorio de GitHub…',
+    reading: 'Leyendo los archivos…',
+    consulting: 'Consultando endoflife.date y los calendarios de los proveedores…',
+  },
+  status: {
+    dead: 'Fallecido',
+    critical: 'Crítico',
+    endangered: 'En peligro',
+    alive: 'Vivo',
+    unknown: 'Desconocido',
+  },
+  ecosystem: {
+    nodejs: 'Entorno Node.js',
+    python: 'Entorno Python',
+    go: 'Herramientas de Go',
+    ruby: 'Entorno Ruby',
+    dotnet: 'Entorno .NET',
+    docker: 'Imagen base de contenedor',
+    'github-actions': 'GitHub Actions',
+    'aws-lambda': 'Entorno de AWS Lambda',
+    'ai-model': 'Modelo de IA',
+  },
+  results: {
+    heading: 'Esquelas',
+    examined: (n: number) => `${esPlural(n, 'declaración examinada', 'declaraciones examinadas')}`,
+    empty: 'No se encontraron declaraciones de entornos, imágenes, flujos de trabajo ni modelos.',
+    again: 'Leer otro repositorio',
+    summaryLabel: 'Esquelas por estado',
+  },
+  countdown: {
+    diedAgo: (n: number) => `Falleció hace ${esPlural(n, 'día', 'días')}`,
+    today: 'Llega al fin de su vida hoy',
+    remain: (n: number) => (n === 1 ? 'Queda 1 día' : `Quedan ${n} días`),
+    deadUndated: 'Fin de vida confirmado; fecha no registrada',
+    noEolPlanned: 'Sin fin de vida anunciado',
+    noData: 'Sin datos de ciclo de vida',
+  },
+  finding: {
+    eol: 'Fin de vida',
+    supportUntil: 'Soporte activo hasta',
+    supportEnded: 'El soporte activo terminó',
+    declaredAt: 'Declarado en',
+    source: 'Fuente',
+    plan: 'Leer el plan de migración',
+    planFor: (name: string, kind: string) => `Leer el plan de migración de ${name}, ${kind}`,
+  },
+  dialog: {
+    title: (name: string) => `Plan de migración: ${name}`,
+    note: 'Requisitos en notación EARS, redactados en inglés.',
+    copy: 'Copiar como Markdown',
+    copied: 'Copiado al portapapeles',
+    copyFailed: 'No se pudo copiar; selecciona el texto',
+    close: 'Cerrar',
+  },
+  source: {
+    github: (repo: string, sha: string, files: number) =>
+      `github.com/${repo} en el commit ${sha}, ${esPlural(files, 'archivo leído', 'archivos leídos')}`,
+    zip: (name: string) => `Archivo ZIP ${name}`,
+    folder: (name: string) => `Carpeta ${name}`,
+    demo: (name: string, date: string) => `Edición de demostración: ${name}. Datos de ciclo de vida registrados el ${date}.`,
+  },
+  errors: {
+    invalidUrl: 'Esa no es la URL de un repositorio público de GitHub. Usa https://github.com/propietario/repositorio.',
+    unexpected: 'Algo salió mal al leer los presagios. Inténtalo de nuevo.',
+    rateLimitedUntil: (when: string) => `Se agotó el límite horario de GitHub para solicitudes anónimas. Inténtalo después de ${when}.`,
+    archive: {
+      'invalid-zip': 'Ese archivo no es un ZIP válido.',
+      'unsafe-path': 'El archivo contiene una ruta insegura, así que no se leyó.',
+      'archive-too-large': 'El archivo, o uno de sus ficheros, supera lo permitido (50 MB por archivo, o más de lo que indicó GitHub).',
+      'too-many-entries': 'El repositorio tiene demasiados archivos para leerlo aquí.',
+      'uncompressed-too-large': 'El repositorio ocupa más del límite de 100 MB al descomprimirse.',
+      'tree-truncated': 'GitHub devolvió una lista de archivos incompleta para este repositorio, así que no se puede leer de forma fiable aquí. Descárgalo como ZIP.',
+      'invalid-response': 'GitHub devolvió una respuesta inesperada.',
+      'not-found': 'No se encontró el repositorio o la rama. Solo se pueden leer repositorios públicos.',
+      'rate-limited': 'Se agotó el límite horario de GitHub para solicitudes anónimas. Inténtalo más tarde.',
+      'http-error': 'GitHub no pudo responder ahora. Inténtalo más tarde.',
+      network: 'No se pudo conectar con GitHub. Revisa la conexión.',
+      timeout: 'GitHub tardó demasiado en responder.',
+    },
+  },
+  footer: {
+    sources: 'Las fechas provienen solo de endoflife.date y de los calendarios oficiales de los proveedores. Los datos que faltan se muestran como desconocidos, nunca se suponen.',
+    privacy: 'Sin cuenta y sin rastreo. Los archivos locales nunca salen de este navegador.',
+    made: 'Hecho para Kiroween 2026.',
+  },
+};
+
+export const MESSAGES: Readonly<Record<Locale, Messages>> = { en, es };

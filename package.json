@@ -4,9 +4,14 @@
   "description": "Candlelit broadsheet of premonitions for dependencies — Kiroween 2026",
   "private": true,
   "type": "module",
+  "bin": {
+    "obituario": "dist-cli/cli/obituario.js"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json && vite build",
+    "build": "tsc -p tsconfig.json && vite build && npm run build:cli",
+    "build:cli": "tsc -p tsconfig.cli.json",
+    "obituario": "node dist-cli/cli/obituario.js",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "test": "vitest run",
@@ -20,12 +25,16 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.10.1",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
     "@vitest/coverage-v8": "^2.1.8",
     "fast-check": "^3.23.1",
+    "jsdom": "^25.0.1",
+    "playwright-core": "^1.65.1",
     "typescript": "^5.7.2",
     "vite": "^5.4.11",
     "vitest": "^2.1.8"

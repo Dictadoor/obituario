@@ -1,0 +1,87 @@
+/**
+ * Obituario – formatting helpers for the UI. Pure functions; tested in Node.
+ */
+
+import { ArchiveError } from '../core/archiveLimits.js';
+import { InvalidGitHubUrlError } from '../core/githubUrl.js';
+import type { Finding, Location } from '../core/models.js';
+import type { Locale, Messages } from './i18n.js';
+import type { SourceInfo } from './types.js';
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Formats an ISO date ("2025-04-30") as a long date in UTC, so it never shifts by a day. */
+export function formatDate(iso: string, locale: Locale): string {
+  if (!ISO_DATE.test(iso)) return iso;
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(date);
+}
+
+export function formatDateTime(iso: string, locale: Locale): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+
+/** Today's date (UTC) as YYYY-MM-DD. */
+export function isoDay(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
+
+/** The countdown line on a notice. */
+export function countdown(finding: Finding, m: Messages): string {
+  if (finding.status === 'unknown') return m.countdown.noData;
+  if (finding.eolInfo.noEolPlanned === true) return m.countdown.noEolPlanned;
+  const days = finding.daysUntilEol;
+  if (days === null) return finding.status === 'dead' ? m.countdown.deadUndated : m.countdown.noData;
+  if (days < 0) return m.countdown.diedAgo(-days);
+  if (days === 0) return m.countdown.today;
+  return m.countdown.remain(days);
+}
+
+/** Heading of a notice, for example "nodejs 18" or "aws-lambda nodejs18.x". */
+export function findingName(finding: Finding): string {
+  return `${finding.artifact.product} ${finding.artifact.cycle}`;
+}
+
+/** Stable id for a notice, usable in DOM ids. */
+export function findingId(finding: Finding): string {
+  const raw = `${finding.artifact.ecosystem}-${finding.artifact.product}-${finding.artifact.cycle}`;
+  return `notice-${raw.replace(/[^A-Za-z0-9_-]/g, '_')}`;
+}
+
+/** Link to the exact line on GitHub, pinned to the scanned commit. Null for local sources. */
+export function locationHref(source: SourceInfo, location: Location): string | null {
+  if (source.kind !== 'github') return null;
+  const path = location.file.split('/').map(encodeURIComponent).join('/');
+  return `https://github.com/${encodeURIComponent(source.owner)}/${encodeURIComponent(source.repo)}/blob/${source.commitSha}/${path}#L${location.line}`;
+}
+
+export function describeSource(source: SourceInfo, m: Messages, locale: Locale): string {
+  switch (source.kind) {
+    case 'github':
+      return m.source.github(`${source.owner}/${source.repo}`, source.commitSha.slice(0, 7), source.files);
+    case 'zip':
+      return m.source.zip(source.name);
+    case 'folder':
+      return m.source.folder(source.name);
+    case 'demo':
+      return m.source.demo(source.name, formatDate(source.recordedOn, locale));
+  }
+}
+
+/**
+ * User-facing text for a failure. Only translated, fixed messages are shown:
+ * never the raw error text, which could echo a URL or a token.
+ */
+export function describeError(error: unknown, m: Messages, locale: Locale): string {
+  if (error instanceof InvalidGitHubUrlError) return m.errors.invalidUrl;
+  if (error instanceof ArchiveError) {
+    if (error.code === 'rate-limited' && error.resetAt !== undefined) {
+      return m.errors.rateLimitedUntil(formatDateTime(error.resetAt, locale));
+    }
+    return m.errors.archive[error.code];
+  }
+  return m.errors.unexpected;
+}
