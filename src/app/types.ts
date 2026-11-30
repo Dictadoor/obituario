@@ -8,7 +8,8 @@ import type { ScanResult } from '../core/models.js';
 export type Phase = 'fetching' | 'reading' | 'consulting';
 
 export type SourceInfo =
-  | { kind: 'github'; owner: string; repo: string; commitSha: string; files: number }
+  /** `ref` is the branch, tag or SHA the user asked for (null for the default branch); `commitSha` is what it resolved to. */
+  | { kind: 'github'; owner: string; repo: string; ref: string | null; commitSha: string; files: number }
   | { kind: 'zip'; name: string }
   | { kind: 'folder'; name: string }
   | { kind: 'demo'; name: string; recordedOn: string };

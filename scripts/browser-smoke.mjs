@@ -146,6 +146,67 @@ try {
     rmSync(zipPath, { force: true });
   }
 
+  // ── ZIP whose top-level folder is part of the repository (audit regression) ──
+  {
+    const zipPath = join(tmpdir(), `obituario-infra-only-${process.pid}.zip`);
+    writeFileSync(zipPath, zipSync({ 'infra/Dockerfile': strToU8('FROM node:18-alpine\nWORKDIR /app\n') }));
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    await page.locator('input[type="file"][accept*=".zip"]').setInputFiles(zipPath);
+    await page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 30000 });
+    const locations = await page.locator('.notice__locations').allInnerTexts();
+    check('ZIP with only infra/Dockerfile reports infra/Dockerfile:1', locations.length === 1 && locations[0] === 'infra/Dockerfile:1', { locations });
+    await page.close();
+    rmSync(zipPath, { force: true });
+  }
+
+  // ── A real GitHub-generated archive keeps working (wrapper stripped) ──
+  {
+    const sha = 'e445536022e2147dcaeee0b5d8317bbfe839d1af';
+    const archiveUrl = `${repoUrl}/archive/${sha}.zip`;
+    const response = await fetch(archiveUrl, { redirect: 'follow' });
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const zipPath = join(tmpdir(), `obituario-github-archive-${process.pid}.zip`);
+    writeFileSync(zipPath, bytes);
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    await page.locator('input[type="file"][accept*=".zip"]').setInputFiles(zipPath);
+    await page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 60000 });
+    const locations = (await page.locator('.notice__locations').allInnerTexts()).flatMap(t => t.split('\n'));
+    const wrapped = locations.filter(l => /^obituario-/.test(l));
+    check('real GitHub archive: wrapper stripped, repository paths kept', response.ok && wrapped.length === 0 &&
+      // At e445536, actions/checkout@v4 is on line 20 of .github/workflows/ci.yml (git show e445536:.github/workflows/ci.yml).
+      locations.includes('tests/fixtures/sample-repo/.nvmrc:1') && locations.includes('.github/workflows/ci.yml:20'), {
+      archiveUrl, status: response.status, bytes: bytes.length, notices: await page.getByRole('article').count(), wrapped, sample: locations.slice(0, 4),
+    });
+    await page.close();
+    rmSync(zipPath, { force: true });
+  }
+
+  // ── A commit-SHA deep link survives a reload (audit regression) ──
+  {
+    const sha = 'e445536022e2147dcaeee0b5d8317bbfe839d1af';
+    const slug = repoUrl.replace(/^https:\/\/github\.com\//, '');
+    const link = `${appUrl}?repo=${slug}/tree/${sha}`;
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+    const readSource = async () => {
+      await page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 120000 });
+      return page.locator('.notices__source').innerText();
+    };
+    await page.goto(link, { waitUntil: 'domcontentloaded' });
+    const first = await readSource();
+    const urlAfterScan = page.url();
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const second = await readSource();
+    const urlAfterReload = page.url();
+    const pinned = (text) => text.includes(`at commit ${sha.slice(0, 7)}`);
+    check('SHA deep link scans that commit, keeps /tree/<sha> in the URL, and a reload scans the same commit',
+      pinned(first) && pinned(second) && urlAfterScan.endsWith(`/tree/${sha}`) && urlAfterReload.endsWith(`/tree/${sha}`), {
+        link, first, second, urlAfterScan, urlAfterReload,
+      });
+    await page.close();
+  }
+
   // ── ?repo= deep link scans on load, with no clicks ──
   {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });

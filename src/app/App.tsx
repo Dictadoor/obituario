@@ -70,7 +70,8 @@ export function App({ services, now = () => new Date(), storage, languages, init
     (url: string) =>
       start(async onPhase => {
         const outcome = await services.github(url, onPhase);
-        if (outcome.source.kind === 'github') replaceSearch?.(searchForRepo(outcome.source.owner, outcome.source.repo));
+        const { source } = outcome;
+        if (source.kind === 'github') replaceSearch?.(searchForRepo(source.owner, source.repo, source.ref));
         return outcome;
       }),
     [services, start, replaceSearch],

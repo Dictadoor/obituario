@@ -38,6 +38,23 @@ describe('repoFromSearch', () => {
     expect(searchForRepo('Dictadoor', 'obituario')).toBe('?repo=Dictadoor/obituario');
     expect(repoFromSearch(searchForRepo('octo', 'hello.js'))).toBe('https://github.com/octo/hello.js');
   });
+
+  it('keeps an explicit branch, tag or commit SHA in the link (audit regression)', () => {
+    const sha = 'e445536022e2147dcaeee0b5d8317bbfe839d1af';
+    const cases: Array<[string | null, string]> = [
+      [sha, `?repo=Dictadoor/obituario/tree/${sha}`],
+      ['v1.2.3', '?repo=Dictadoor/obituario/tree/v1.2.3'],
+      ['feature/dark-mode', '?repo=Dictadoor/obituario/tree/feature/dark-mode'],
+      ['v1.0+build', '?repo=Dictadoor/obituario/tree/v1.0%2Bbuild'],
+      [null, '?repo=Dictadoor/obituario'],
+      ['', '?repo=Dictadoor/obituario'],
+    ];
+    for (const [ref, search] of cases) {
+      expect(searchForRepo('Dictadoor', 'obituario', ref)).toBe(search);
+      // Reloading the link yields a URL whose parsed ref is the same one.
+      expect(parseGitHubUrl(repoFromSearch(search) ?? '').ref).toBe(ref === '' ? null : ref);
+    }
+  });
 });
 
 describe('planFileName', () => {

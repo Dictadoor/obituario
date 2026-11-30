@@ -147,7 +147,8 @@ describe('createScanServices', () => {
     const phases: Phase[] = [];
     const outcome = await createScanServices({ fetch, http, clock }).github('https://github.com/octo/hello', p => phases.push(p));
     expect(phases).toEqual(['fetching', 'consulting']);
-    expect(outcome.source).toEqual({ kind: 'github', owner: 'octo', repo: 'hello', commitSha: SHA, files: 1 });
+    // CHANGED (audit fix): the source records the requested ref (null = default branch) for shareable links.
+    expect(outcome.source).toEqual({ kind: 'github', owner: 'octo', repo: 'hello', ref: null, commitSha: SHA, files: 1 });
     expect(outcome.result.findings[0]?.status).toBe('dead');
     expect(urls.some(u => u.includes('codeload'))).toBe(false);
   });

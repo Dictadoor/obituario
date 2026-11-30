@@ -9,6 +9,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/app/App.js';
 import { runDemo } from '../../src/app/demo/demoRepo.js';
+import { repoFromSearch } from '../../src/app/deepLink.js';
 import type { LocalFile, Phase, ScanOutcome, ScanServices } from '../../src/app/types.js';
 import { ArchiveError } from '../../src/core/archiveLimits.js';
 import { InvalidGitHubUrlError } from '../../src/core/githubUrl.js';
@@ -207,7 +208,7 @@ describe('reading a GitHub repository', () => {
 
     const demo = await runDemo(clock);
     await act(async () => {
-      resume({ result: demo.result, source: { kind: 'github', owner: 'octo', repo: 'hello', commitSha: SHA, files: 12 } });
+      resume({ result: demo.result, source: { kind: 'github', owner: 'octo', repo: 'hello', ref: null, commitSha: SHA, files: 12 } });
     });
 
     await screen.findByRole('heading', { name: 'Notices' });
@@ -248,7 +249,38 @@ describe('reading a GitHub repository', () => {
 describe('?repo= deep link', () => {
   const githubOutcome = async (): Promise<ScanOutcome> => ({
     result: (await runDemo(clock)).result,
-    source: { kind: 'github', owner: 'Dictadoor', repo: 'obituario', commitSha: SHA, files: 90 },
+    source: { kind: 'github', owner: 'Dictadoor', repo: 'obituario', ref: null, commitSha: SHA, files: 90 },
+  });
+
+  it('keeps an explicit commit SHA in the link, so a reload scans the same commit (audit regression)', async () => {
+    const linked = `https://github.com/Dictadoor/obituario/tree/${SHA}`;
+    const github = vi.fn(async (): Promise<ScanOutcome> => ({
+      result: (await runDemo(clock)).result,
+      source: { kind: 'github', owner: 'Dictadoor', repo: 'obituario', ref: SHA, commitSha: SHA, files: 90 },
+    }));
+    const replaceSearch = vi.fn();
+    const first = render(<App services={services({ github })} now={() => NOW} languages={['en']} initialRepo={linked} replaceSearch={replaceSearch} />);
+    await screen.findByText(/at commit/);
+    expect(replaceSearch).toHaveBeenCalledWith(`?repo=Dictadoor/obituario/tree/${SHA}`);
+
+    // "Reload": feed the rewritten query string back through the deep-link parser.
+    first.unmount();
+    const reloaded = repoFromSearch(replaceSearch.mock.calls[0]?.[0] as string);
+    expect(reloaded).toBe(linked);
+    render(<App services={services({ github })} now={() => NOW} languages={['en']} initialRepo={reloaded} replaceSearch={replaceSearch} />);
+    await screen.findByText(/at commit/);
+    expect(github.mock.calls.map(call => (call as unknown as [string])[0])).toEqual([linked, linked]);
+  });
+
+  it('keeps a branch name with slashes in the link', async () => {
+    const github = vi.fn(async (): Promise<ScanOutcome> => ({
+      result: (await runDemo(clock)).result,
+      source: { kind: 'github', owner: 'octo', repo: 'hello', ref: 'feature/dark-mode', commitSha: SHA, files: 3 },
+    }));
+    const replaceSearch = vi.fn();
+    render(<App services={services({ github })} now={() => NOW} languages={['en']} initialRepo="https://github.com/octo/hello/tree/feature/dark-mode" replaceSearch={replaceSearch} />);
+    await screen.findByText(/at commit/);
+    expect(replaceSearch).toHaveBeenCalledWith('?repo=octo/hello/tree/feature/dark-mode');
   });
 
   it('scans the linked repository on load, once even under StrictMode, and keeps the link', async () => {

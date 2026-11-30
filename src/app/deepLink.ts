@@ -25,7 +25,13 @@ export function repoFromSearch(search: string): string | null {
   return SHORT_FORM.test(trimmed) ? `https://github.com/${trimmed}` : trimmed;
 }
 
-/** The `?repo=` value that links back to a scanned repository. */
-export function searchForRepo(owner: string, repo: string): string {
-  return `?${REPO_PARAM}=${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+/**
+ * The `?repo=` value that links back to a scanned repository. An explicit
+ * branch, tag or commit SHA is kept as `/tree/<ref>`, so reloading or sharing
+ * the link scans the same ref instead of the default branch.
+ */
+export function searchForRepo(owner: string, repo: string, ref: string | null = null): string {
+  const base = `${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  const tree = ref === null || ref === '' ? '' : `/tree/${ref.split('/').map(encodeURIComponent).join('/')}`;
+  return `?${REPO_PARAM}=${base}${tree}`;
 }

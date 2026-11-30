@@ -142,7 +142,7 @@ describe('formatting', () => {
   it('builds a GitHub link pinned to the commit, and none for local sources', () => {
     const location = { file: 'a/b c.ts', line: 7, raw: '' };
     expect(
-      locationHref({ kind: 'github', owner: 'octo', repo: 'hello', commitSha: 'abc123', files: 1 }, location),
+      locationHref({ kind: 'github', owner: 'octo', repo: 'hello', ref: 'main', commitSha: 'abc123', files: 1 }, location),
     ).toBe('https://github.com/octo/hello/blob/abc123/a/b%20c.ts#L7');
     expect(locationHref({ kind: 'zip', name: 'x.zip' }, location)).toBeNull();
     expect(locationHref({ kind: 'demo', name: 'd', recordedOn: '2026-11-29' }, location)).toBeNull();
@@ -157,7 +157,7 @@ describe('formatting', () => {
   });
 
   it('describes every source kind', () => {
-    expect(describeSource({ kind: 'github', owner: 'o', repo: 'r', commitSha: 'abcdef1234567', files: 4 }, en, 'en')).toBe(
+    expect(describeSource({ kind: 'github', owner: 'o', repo: 'r', ref: null, commitSha: 'abcdef1234567', files: 4 }, en, 'en')).toBe(
       'github.com/o/r at commit abcdef1, 4 files read',
     );
     expect(describeSource({ kind: 'zip', name: 'r.zip' }, es, 'es')).toBe('Archivo ZIP r.zip');

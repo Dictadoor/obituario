@@ -44,7 +44,7 @@ export function createScanServices(deps: ScanServiceDeps = {}): ScanServices {
       const loaded = await loadGitHubTree(repo, treeOptions);
       return scan(
         loaded.reader,
-        { kind: 'github', owner: repo.owner, repo: repo.repo, commitSha: loaded.commitSha, files: loaded.files },
+        { kind: 'github', owner: repo.owner, repo: repo.repo, ref: repo.ref, commitSha: loaded.commitSha, files: loaded.files },
         onPhase,
       );
     },
