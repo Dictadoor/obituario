@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "obituario": {
+      "command": "node",
+      "args": ["dist-cli/mcp/server.js"],
+      "disabled": false,
+      "autoApprove": ["check_eol", "check_text"]
+    }
+  }
+}

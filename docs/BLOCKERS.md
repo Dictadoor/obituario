@@ -1,11 +1,17 @@
 # Obituario – Blockers
 
 **Last updated**: 2026-11-30 (UTC)
-**Phase**: C (candlelit UI, CLI)
+**Phase**: D (MCP server, save hook)
 
-## Current state
+## Current state (Phase D)
 
-No blocker. Phase C is green locally, in CI (run `46329606541`), on Pages (run `46329606549`) and in a real browser against the deployed https://dictadoor.github.io/obituario/ (15 of 15 checks), all on `23c3643`.
+| ID | Blocker | State |
+|----|---------|-------|
+| D1 | MCP server not registered in Kiro | Open, needs the owner. Writing `.kiro/settings/mcp.json` was blocked by a Kiro permission rule ("deny fs_write matching … .kiro/settings/ …", source kiro-scope). Not bypassed. The config is in `docs/kiro-mcp.json`. It uses `node dist-cli/mcp/server.js`; the Kiro docs do not say which directory relative `args` resolve against, so if the server fails to start, replace the path with the absolute path to `dist-cli/mcp/server.js`. |
+| D2 | Hook notice delivery to the agent not shown | Open. Kiro ran the hook on an agent save (log line at 2026-11-30T02:05:58Z, exit 1 expected for that file), but the stderr notice did not appear in the agent's tool result. A save in a new session, or the Kiro hook output panel, should show it. |
+| D3 | Hook depends on a local build | By design. The hook runs `node dist-cli/cli/obituario.js`; `dist-cli/` is not committed, so run `npm run build:cli` after cloning. Without it the hook fails and Kiro reports the error. |
+
+Phase C remains green locally, in CI (run `46329606541`), on Pages (run `46329606549`) and in a real browser against the deployed https://dictadoor.github.io/obituario/ (15 of 15 checks), all on `23c3643`.
 
 ## Closed in Phase C
 

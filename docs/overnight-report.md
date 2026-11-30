@@ -2,7 +2,20 @@
 
 Date: 2026-11-29, updated 2026-11-30 (UTC)
 
-Phases completed: A [x] B [x] C [x] (green locally, in CI, on Pages and in a real browser on `23c3643`) D [ ] E [ ]
+Phases completed: A [x] B [x] C [x] (green locally, in CI, on Pages and in a real browser on `23c3643`) D [ ] (built and tested; MCP registration in Kiro waits on the owner) E [ ]
+
+## Phase D: MCP server and save hook
+
+| Gate | Observed result |
+| --- | --- |
+| `npm run verify` | Exit 0. 19 test files, 570 of 570 tests; every new test passed on its first run. Coverage 93.77 % lines, 91.49 % branches, 95.53 % functions (thresholds unchanged). New files: `mcp/tools.ts` 100 % lines, `mcp/protocol.ts` 98.24 %, `cli/hook.ts` 98.01 %, `core/lifecycle.ts` 100 %. |
+| `npm run build` | Exit 0; `dist-cli/mcp/server.js` and `dist-cli/cli/obituario.js` built. |
+| MCP over real stdio | `node scripts/mcp-smoke.mjs --online` spawned the built server: 11 of 11 checks. Negotiated `2025-06-18`; listed `scan_repo`, `check_eol`, `check_text`; `check_text` found `text-davinci-003` offline; live `check_eol aws-lambda nodejs18.x` returned support 2025-09-01, EOL 2027-08-31 and the AWS policy URL; live `scan_repo tests/fixtures/sample-repo` worked; bad input is `isError`, unknown tool -32602, unknown method -32601; stdout carried only JSON-RPC and the process exited 0 on stdin close. Transcript: `docs/evidence/mcp-smoke.json`. |
+| Hook command | A piped save event for `tests/fixtures/sample-repo/Dockerfile` exited 1 with `DEAD nodejs 18 · … · migrate to 26` and `Hook context: {"dead":1,…}`; a save of `src/core/models.ts` exited 0 silently. |
+| Hook in Kiro | Created with Kiro's hook tool as `.kiro/hooks/obituario-on-save.json` (PostFileSave, matcher limited to declaration files). Kiro ran it in this session on the agent's save of `tests/fixtures/sample-repo/.nvmrc`; the log line is in `docs/evidence/hook-runs.jsonl`. The hook's stderr notice did not appear in the agent's tool result, so delivery to the agent is not yet shown. |
+| MCP in Kiro | Not registered. Kiro's permission rules block the agent from writing `.kiro/settings/mcp.json`; the config to copy is `docs/kiro-mcp.json`. |
+
+Design notes: the MCP server is a small JSON-RPC 2.0 implementation with no new dependencies. All three tools are read-only and return text plus `structuredContent`; failures are `isError` results with fixed messages that never echo URLs, tokens or file contents. The hook exits 1 only when the saved file declares something dead or critical (Kiro passes stderr to the agent); any failure exits 0 so a network problem never blocks the agent. `check_eol`, the hook and the scanner share one lookup (`src/core/lifecycle.ts`).
 
 ## Phase C: candlelit UI and CLI
 
@@ -75,4 +88,4 @@ Kiro IDE authored the specs, steering, scaffold, lifecycle core, scanners, adapt
 
 ## Next
 
-Phase D: the stdio MCP server (`scan_repo`, `check_eol`, `check_text`) and the PostFileSave hook, with in-Kiro evidence.
+Owner: copy `docs/kiro-mcp.json` to `.kiro/settings/mcp.json` (with `dist-cli` built), then ask Kiro chat to run `check_eol` for `nodejs 18`. That call is the remaining Phase D evidence. Then Phase E.

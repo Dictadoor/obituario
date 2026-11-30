@@ -96,11 +96,12 @@ Phases run in order: A (Core Scaffolding and Pure TypeScript Logic, verified), B
   - [x] 15.10 Core fixes found while building C: supported successor targets (`src/core/successor.ts`), .NET cycle naming, Docker image slugs, scan-target filter and bounded reads in the orchestrator, excluded directories skipped by `NodeFileReader`
   - [x] 15.11 CI run `46329606541` and Pages run `46329606549` succeeded on `23c3643`; browser check against https://dictadoor.github.io/obituario/ passed 15 of 15 (90 files, 38 notices)
 
-- [ ] 16. Phase D: MCP Server and IDE Hook
-  - [ ] 16.1 `src/mcp/server.ts` — stdio MCP server
-  - [ ] 16.2 `scan_repo`, `check_eol`, `check_text` tools
-  - [ ] 16.3 `.kiro/hooks/` PostFileSave hook
-  - [ ] 16.4 IDE evidence screenshots
+- [ ] 16. Phase D: MCP Server and IDE Hook (local gates green: 570 tests, 93.77 % lines; MCP registration in Kiro pending the owner)
+  - [x] 16.1 Stdio MCP server, dependency-free JSON-RPC 2.0: `src/mcp/protocol.ts` (initialize with version negotiation, ping, tools/list, tools/call, newline framing, 4 MiB message cap), entry `src/mcp/server.ts`, built to `dist-cli/mcp/server.js` (`npm run mcp`)
+  - [x] 16.2 Tools `scan_repo`, `check_eol`, `check_text` in `src/mcp/tools.ts`, sharing `src/core/lifecycle.ts`, `src/core/textReport.ts` and `src/adapters/openTarget.ts` with the CLI; tested in `tests/unit/mcp.test.ts`; built server passes 11 of 11 stdio checks (`scripts/mcp-smoke.mjs --online`, `docs/evidence/mcp-smoke.json`); offline smoke added to CI
+  - [x] 16.3 PostFileSave hook `.kiro/hooks/obituario-on-save.json` (created with Kiro's hook tool) running `obituario hook` (`src/cli/hook.ts`, tested in `tests/unit/hook.test.ts`). Kiro ran it on an agent save of `tests/fixtures/sample-repo/.nvmrc` at 2026-11-30T02:05:58Z (`docs/evidence/hook-runs.jsonl`)
+  - [ ] 16.4 MCP server registered in Kiro: writing `.kiro/settings/mcp.json` is blocked for the agent by a Kiro permission rule. The exact config is in `docs/kiro-mcp.json` for the owner to copy; then a tool call from Kiro chat is the evidence
+  - [ ] 16.5 Evidence that the agent received the hook's notice: the run is logged, but its stderr was not visible in the agent's tool result
 
 - [ ] 17. Phase E: Accessibility, README, Deployment
   - [ ] 17.1 README.md with usage and evidence

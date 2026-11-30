@@ -1,0 +1,3 @@
+{"at":"2026-11-30T02:05:04.098Z","file":"tests/fixtures/sample-repo/Dockerfile","outcome":"notice","declarations":1,"dead":1,"critical":0,"runBy":"manual: event piped to node dist-cli/cli/obituario.js hook"}
+{"at":"2026-11-30T02:05:04.308Z","file":"src/core/models.ts","outcome":"clean","declarations":0,"dead":0,"critical":0,"runBy":"manual: event piped to node dist-cli/cli/obituario.js hook"}
+{"at":"2026-11-30T02:05:58.989Z","file":"tests/fixtures/sample-repo/.nvmrc","outcome":"notice","declarations":1,"dead":1,"critical":0,"runBy":"Kiro IDE PostFileSave hook .kiro/hooks/obituario-on-save.json, fired by the agent's fs_write of that file"}

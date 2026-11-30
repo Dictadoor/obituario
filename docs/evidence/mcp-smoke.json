@@ -1,0 +1,606 @@
+{
+  "at": "2026-11-30T02:04:53.833Z",
+  "node": "v24.12.0",
+  "online": true,
+  "passed": true,
+  "checks": [
+    {
+      "name": "initialize negotiates 2025-06-18",
+      "ok": true,
+      "detail": {
+        "name": "obituario",
+        "title": "Obituario",
+        "version": "0.1.0"
+      }
+    },
+    {
+      "name": "tools/list returns scan_repo, check_eol, check_text",
+      "ok": true,
+      "detail": [
+        "scan_repo",
+        "check_eol",
+        "check_text"
+      ]
+    },
+    {
+      "name": "check_text finds a retired AI model offline",
+      "ok": true,
+      "detail": {
+        "status": "dead",
+        "ecosystem": "ai-model",
+        "product": "openai",
+        "cycle": "text-davinci-003",
+        "daysUntilEol": -1061,
+        "eolDate": "2024-01-04",
+        "supportDate": null,
+        "successor": "gpt-3.5-turbo",
+        "sourceUrl": "https://platform.openai.com/docs/deprecations",
+        "locations": [
+          "src/llm.ts:1"
+        ],
+        "migrationPlan": "### ⚰️ `openai text-davinci-003` is end-of-life\n\nWHEN `openai text-davinci-003` has passed its end-of-life date (2024-01-04),\nthe developer SHALL immediately upgrade to **gpt-3.5-turbo** and remove all references to `text-davinci-003`.\n\n> **Action required:** Every day this remains in production accumulates unpatched CVEs.\n> Source: <https://platform.openai.com/docs/deprecations>"
+      }
+    },
+    {
+      "name": "invalid tool input is an isError result",
+      "ok": true
+    },
+    {
+      "name": "unknown tool is JSON-RPC -32602",
+      "ok": true
+    },
+    {
+      "name": "unknown method is JSON-RPC -32601",
+      "ok": true
+    },
+    {
+      "name": "check_eol (live) keeps Lambda support and EOL dates and cites AWS",
+      "ok": true,
+      "detail": {
+        "status": "endangered",
+        "product": "aws-lambda",
+        "cycle": "nodejs18.x",
+        "daysUntilEol": 274,
+        "eolDate": "2027-08-31",
+        "supportDate": "2025-09-01",
+        "successor": "nodejs24.x",
+        "sourceUrl": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html",
+        "migrationPlan": "### ⚠️ `aws-lambda nodejs18.x` reaches end-of-life within 365 days\n\nWHERE `aws-lambda nodejs18.x` is scheduled to reach end-of-life on `2027-08-31`,\nthe developer SHALL plan and execute migration to **nodejs24.x** within the next 365 days.\n\n> **Recommended:** Add this upgrade to the next quarterly planning cycle.\n> Source: <https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html>"
+      }
+    },
+    {
+      "name": "scan_repo (live) scans the sample repository",
+      "ok": true,
+      "detail": {
+        "scannedAt": "2026-11-30T02:04:53.798Z",
+        "totalArtifacts": 11,
+        "byStatus": {
+          "dead": 6,
+          "critical": 0,
+          "endangered": 3,
+          "alive": 0,
+          "unknown": 2
+        }
+      }
+    },
+    {
+      "name": "server exits cleanly when stdin closes",
+      "ok": true,
+      "detail": {
+        "exitCode": 0
+      }
+    },
+    {
+      "name": "stdout carried only JSON-RPC",
+      "ok": true,
+      "detail": []
+    },
+    {
+      "name": "nothing on stderr",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "transcript": [
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "2025-06-18",
+          "capabilities": {},
+          "clientInfo": {
+            "name": "obituario-smoke",
+            "version": "1"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": "2025-06-18",
+          "capabilities": {
+            "tools": {
+              "listChanged": false
+            }
+          },
+          "serverInfo": {
+            "name": "obituario",
+            "title": "Obituario",
+            "version": "0.1.0"
+          },
+          "instructions": "Obituario reports end-of-life status for runtimes, container images, GitHub Actions, AWS Lambda runtimes and AI model IDs. Use scan_repo for a directory, ZIP or public GitHub URL, check_eol for one product cycle, and check_text for pasted file content. Dates come only from endoflife.date and provider calendars; missing data is reported as unknown."
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "tools/list"
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "result": {
+          "tools": [
+            {
+              "name": "scan_repo",
+              "title": "Scan a repository for end-of-life dependencies",
+              "description": "Scans a local directory, a local .zip archive, or a public GitHub repository URL for runtime, container base image, GitHub Actions, AWS Lambda and AI model declarations. Returns each one with its end-of-life status (dead, critical, endangered, alive, unknown), countdown, exact file:line, cited source and an EARS migration plan. Dates come only from endoflife.date and official provider calendars.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048,
+                    "description": "A directory path, a path to a .zip file, or https://github.com/<owner>/<repo>[/tree/<ref>]."
+                  }
+                },
+                "required": [
+                  "target"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": true
+              }
+            },
+            {
+              "name": "check_eol",
+              "title": "Check the end of life of one product cycle",
+              "description": "Looks up one product cycle and returns its status, end-of-life and support dates, a still-supported successor cycle, the cited source and an EARS migration plan. Use endoflife.date product slugs (nodejs, python, go, ruby, dotnet, ubuntu, postgresql, aws-lambda) or an AI provider (openai, anthropic, google-gemini) with a model ID as the cycle.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "product": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._+/-]{0,99}$",
+                    "description": "For example \"nodejs\", \"aws-lambda\" or \"openai\"."
+                  },
+                  "cycle": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._+:@/-]{0,149}$",
+                    "description": "For example \"18\", \"nodejs20.x\" or \"text-davinci-003\"."
+                  }
+                },
+                "required": [
+                  "product",
+                  "cycle"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": true
+              }
+            },
+            {
+              "name": "check_text",
+              "title": "Check declarations in a piece of text",
+              "description": "Scans text as if it were one file, without reading the disk. The path chooses the scanners: Dockerfile, package.json, .nvmrc, go.mod, .github/workflows/ci.yml, template.yaml, main.tf or a source file such as app.ts for AI model IDs. Defaults to snippet.ts.",
+              "inputSchema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 1048576,
+                    "description": "The file content to check."
+                  },
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300,
+                    "description": "File name or repository-relative path. Default snippet.ts."
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              },
+              "annotations": {
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "tools/call",
+        "params": {
+          "name": "check_text",
+          "arguments": {
+            "text": "const m = \"text-davinci-003\";\n",
+            "path": "src/llm.ts"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 3,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "OBITUARIO · 2026-11-30\nSource: text checked as src/llm.ts\n1 declarations: 1 deceased, 0 critical, 0 endangered, 0 alive, 0 unknown\n\nDEAD       openai text-davinci-003 · end of life 2024-01-04 (1061 days ago) · migrate to gpt-3.5-turbo\n           src/llm.ts:1\n           https://platform.openai.com/docs/deprecations\n\nHook context: {\"dead\":1,\"critical\":0,\"top\":[{\"p\":\"openai\",\"c\":\"text-davinci-003\",\"f\":\"src/llm.ts:1\"}]}\n"
+            }
+          ],
+          "structuredContent": {
+            "source": "text checked as src/llm.ts",
+            "summary": {
+              "scannedAt": "2026-11-30T02:04:49.889Z",
+              "totalArtifacts": 1,
+              "byStatus": {
+                "dead": 1,
+                "critical": 0,
+                "endangered": 0,
+                "alive": 0,
+                "unknown": 0
+              }
+            },
+            "hookContext": "{\"dead\":1,\"critical\":0,\"top\":[{\"p\":\"openai\",\"c\":\"text-davinci-003\",\"f\":\"src/llm.ts:1\"}]}",
+            "findings": [
+              {
+                "status": "dead",
+                "ecosystem": "ai-model",
+                "product": "openai",
+                "cycle": "text-davinci-003",
+                "daysUntilEol": -1061,
+                "eolDate": "2024-01-04",
+                "supportDate": null,
+                "successor": "gpt-3.5-turbo",
+                "sourceUrl": "https://platform.openai.com/docs/deprecations",
+                "locations": [
+                  "src/llm.ts:1"
+                ],
+                "migrationPlan": "### ⚰️ `openai text-davinci-003` is end-of-life\n\nWHEN `openai text-davinci-003` has passed its end-of-life date (2024-01-04),\nthe developer SHALL immediately upgrade to **gpt-3.5-turbo** and remove all references to `text-davinci-003`.\n\n> **Action required:** Every day this remains in production accumulates unpatched CVEs.\n> Source: <https://platform.openai.com/docs/deprecations>"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "tools/call",
+        "params": {
+          "name": "check_text",
+          "arguments": {
+            "text": "x",
+            "path": "README.md"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 4,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "No scanner reads a file with that name. Use a path such as Dockerfile, package.json, go.mod, .github/workflows/ci.yml or app.ts."
+            }
+          ],
+          "isError": true
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "method": "tools/call",
+        "params": {
+          "name": "drop_tables",
+          "arguments": {}
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 5,
+        "error": {
+          "code": -32602,
+          "message": "Unknown tool: drop_tables"
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "method": "nope/method"
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 6,
+        "error": {
+          "code": -32601,
+          "message": "Method not found."
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "method": "tools/call",
+        "params": {
+          "name": "check_eol",
+          "arguments": {
+            "product": "aws-lambda",
+            "cycle": "nodejs18.x"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 7,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "ENDANGERED aws-lambda nodejs18.x · end of life 2027-08-31 (in 274 days) · support ended 2025-09-01 · migrate to nodejs24.x\nSource: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html\n\n### ⚠️ `aws-lambda nodejs18.x` reaches end-of-life within 365 days\n\nWHERE `aws-lambda nodejs18.x` is scheduled to reach end-of-life on `2027-08-31`,\nthe developer SHALL plan and execute migration to **nodejs24.x** within the next 365 days.\n\n> **Recommended:** Add this upgrade to the next quarterly planning cycle.\n> Source: <https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html>\n"
+            }
+          ],
+          "structuredContent": {
+            "status": "endangered",
+            "product": "aws-lambda",
+            "cycle": "nodejs18.x",
+            "daysUntilEol": 274,
+            "eolDate": "2027-08-31",
+            "supportDate": "2025-09-01",
+            "successor": "nodejs24.x",
+            "sourceUrl": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html",
+            "migrationPlan": "### ⚠️ `aws-lambda nodejs18.x` reaches end-of-life within 365 days\n\nWHERE `aws-lambda nodejs18.x` is scheduled to reach end-of-life on `2027-08-31`,\nthe developer SHALL plan and execute migration to **nodejs24.x** within the next 365 days.\n\n> **Recommended:** Add this upgrade to the next quarterly planning cycle.\n> Source: <https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html>"
+          }
+        }
+      }
+    },
+    {
+      "request": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "method": "tools/call",
+        "params": {
+          "name": "scan_repo",
+          "arguments": {
+            "target": "tests/fixtures/sample-repo"
+          }
+        }
+      },
+      "response": {
+        "jsonrpc": "2.0",
+        "id": 8,
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "OBITUARIO · 2026-11-30\nSource: tests/fixtures/sample-repo\n11 declarations: 6 deceased, 0 critical, 3 endangered, 0 alive, 2 unknown\n\nDEAD       nodejs 16 · end of life 2023-09-11 (1176 days ago) · support ended 2022-10-18 · migrate to 26\n           package.json:5\n           https://endoflife.date/nodejs\nDEAD       go 1.21 · end of life 2024-08-13 (839 days ago) · migrate to 1.27\n           go.mod:3\n           https://endoflife.date/go\nDEAD       nodejs 18 · end of life 2025-04-30 (579 days ago) · support ended 2023-10-18 · migrate to 26\n           Dockerfile:1, Dockerfile:6\n           https://endoflife.date/nodejs\nDEAD       nodejs 18 · end of life 2025-04-30 (579 days ago) · support ended 2023-10-18 · migrate to 26\n           .nvmrc:1\n           https://endoflife.date/nodejs\nDEAD       ruby 3.2 · end of life 2026-03-31 (244 days ago) · migrate to 4.0\n           .ruby-version:1\n           https://endoflife.date/ruby\nDEAD       dotnet 8 · end of life 2026-11-10 (20 days ago) · migrate to 10\n           global.json:3\n           https://endoflife.date/dotnet\nENDANGERED ubuntu 22.04 · end of life 2027-06-01 (in 183 days) · support ended 2024-09-30 · migrate to 26.04\n           .github/workflows/ci.yml:10\n           https://endoflife.date/ubuntu\nENDANGERED aws-lambda nodejs18.x · end of life 2027-08-31 (in 274 days) · support ended 2025-09-01 · migrate to nodejs24.x\n           template.yaml:8\n           https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html\nENDANGERED python 3.11 · end of life 2027-10-31 (in 335 days) · support ended 2024-04-01 · migrate to 3.15\n           .python-version:1\n           https://endoflife.date/python\nUNKNOWN    actions/checkout 3 · no lifecycle data found\n           .github/workflows/ci.yml:12\nUNKNOWN    actions/setup-node 3 · no lifecycle data found\n           .github/workflows/ci.yml:13\n\nHook context: {\"dead\":6,\"critical\":0,\"top\":[{\"p\":\"nodejs\",\"c\":\"18\",\"f\":\".nvmrc:1\"},{\"p\":\"nodejs\",\"c\":\"16\",\"f\":\"package.json:5\"},{\"p\":\"go\",\"c\":\"1.21\",\"f\":\"go.mod:3\"}]}\n"
+            }
+          ],
+          "structuredContent": {
+            "source": "tests/fixtures/sample-repo",
+            "summary": {
+              "scannedAt": "2026-11-30T02:04:53.798Z",
+              "totalArtifacts": 11,
+              "byStatus": {
+                "dead": 6,
+                "critical": 0,
+                "endangered": 3,
+                "alive": 0,
+                "unknown": 2
+              }
+            },
+            "hookContext": "{\"dead\":6,\"critical\":0,\"top\":[{\"p\":\"nodejs\",\"c\":\"18\",\"f\":\".nvmrc:1\"},{\"p\":\"nodejs\",\"c\":\"16\",\"f\":\"package.json:5\"},{\"p\":\"go\",\"c\":\"1.21\",\"f\":\"go.mod:3\"}]}",
+            "findings": [
+              {
+                "status": "dead",
+                "ecosystem": "nodejs",
+                "product": "nodejs",
+                "cycle": "16",
+                "daysUntilEol": -1176,
+                "eolDate": "2023-09-11",
+                "supportDate": "2022-10-18",
+                "successor": "26",
+                "sourceUrl": "https://endoflife.date/nodejs",
+                "locations": [
+                  "package.json:5"
+                ],
+                "migrationPlan": "### ⚰️ `nodejs 16` is end-of-life\n\nWHEN `nodejs 16` has passed its end-of-life date (2023-09-11),\nthe developer SHALL immediately upgrade to **nodejs 26** and remove all references to `16`.\n\n> **Action required:** Every day this remains in production accumulates unpatched CVEs.\n> Source: <https://endoflife.date/nodejs>"
+              },
+              {
+                "status": "dead",
+                "ecosystem": "go",
+                "product": "go",
+                "cycle": "1.21",
+                "daysUntilEol": -839,
+                "eolDate": "2024-08-13",
+                "supportDate": null,
+                "successor": "1.27",
+                "sourceUrl": "https://endoflife.date/go",
+                "locations": [
+                  "go.mod:3"
+                ],
+                "migrationPlan": "### ⚰️ `go 1.21` is end-of-life\n\nWHEN `go 1.21` has passed its end-of-life date (2024-08-13),\nthe developer SHALL immediately upgrade to **go 1.27** and remove all references to `1.21`.\n\n> **Action required:** Every day this remains in production accumulates unpatched CVEs.\n> Source: <https://endoflife.date/go>"
+              },
+              {
+                "status": "dead",
+                "ecosystem": "docker",
+                "product": "nodejs",
+                "cycle": "18",
+                "daysUntilEol": -579,
+                "eolDate": "2025-04-30",
+                "supportDate": "2023-10-18",
+                "successor": "26",
+                "sourceUrl": "https://endoflife.date/nodejs",
+                "locations": [
+                  "Dockerfile:1",
+                  "Dockerfile:6"
+                ],
+                "migrationPlan": "### ⚰️ `nodejs 18` is end-of-life\n\nWHEN `nodejs 18` has passed its end-of-life date (2025-04-30),\nthe developer SHALL immediately upgrade to **nodejs 26** and remove all references to `18`.\n\n> **Action required:** Every day this remains in production accumulates unpatched CVEs.\n> Source: <https://endoflife.date/nodejs>"
+              },
+              {
+                "status": "dead",
+                "ecosystem": "nodejs",
+                "product": "nodejs",
+                "cycle": "18",
+                "daysUntilEol": -579,
+                "eolDate": "2025-04-30",
+                "supportDate": "2023-10-18",
+                "successor": "26",
+                "sourceUrl": "https://endoflife.date/nodejs",
+                "locations": [
+                  ".nvmrc:1"
+                ],
+                "migrationPlan": "### ⚰️ `nodejs 18` is end-of-life\n\nWHEN `nodejs 18` has passed its end-of-life date (2025-04-30),\nthe developer SHALL immediately upgrade to **nodejs 26** and remove all references to `18`.\n\n> **Action required:** Every day this remains in production accumulates unpatched CVEs.\n> Source: <https://endoflife.date/nodejs>"
+              },
+              {
+                "status": "dead",
+                "ecosystem": "ruby",
+                "product": "ruby",
+                "cycle": "3.2",
+                "daysUntilEol": -244,
+                "eolDate": "2026-03-31",
+                "supportDate": null,
+                "successor": "4.0",
+                "sourceUrl": "https://endoflife.date/ruby",
+                "locations": [
+                  ".ruby-version:1"
+                ],
+                "migrationPlan": "### ⚰️ `ruby 3.2` is end-of-life\n\nWHEN `ruby 3.2` has passed its end-of-life date (2026-03-31),\nthe developer SHALL immediately upgrade to **ruby 4.0** and remove all references to `3.2`.\n\n> **Action required:** Every day this remains in production accumulates unpatched CVEs.\n> Source: <https://endoflife.date/ruby>"
+              },
+              {
+                "status": "dead",
+                "ecosystem": "dotnet",
+                "product": "dotnet",
+                "cycle": "8",
+                "daysUntilEol": -20,
+                "eolDate": "2026-11-10",
+                "supportDate": null,
+                "successor": "10",
+                "sourceUrl": "https://endoflife.date/dotnet",
+                "locations": [
+                  "global.json:3"
+                ],
+                "migrationPlan": "### ⚰️ `dotnet 8` is end-of-life\n\nWHEN `dotnet 8` has passed its end-of-life date (2026-11-10),\nthe developer SHALL immediately upgrade to **dotnet 10** and remove all references to `8`.\n\n> **Action required:** Every day this remains in production accumulates unpatched CVEs.\n> Source: <https://endoflife.date/dotnet>"
+              },
+              {
+                "status": "endangered",
+                "ecosystem": "github-actions",
+                "product": "ubuntu",
+                "cycle": "22.04",
+                "daysUntilEol": 183,
+                "eolDate": "2027-06-01",
+                "supportDate": "2024-09-30",
+                "successor": "26.04",
+                "sourceUrl": "https://endoflife.date/ubuntu",
+                "locations": [
+                  ".github/workflows/ci.yml:10"
+                ],
+                "migrationPlan": "### ⚠️ `ubuntu 22.04` reaches end-of-life within 365 days\n\nWHERE `ubuntu 22.04` is scheduled to reach end-of-life on `2027-06-01`,\nthe developer SHALL plan and execute migration to **ubuntu 26.04** within the next 365 days.\n\n> **Recommended:** Add this upgrade to the next quarterly planning cycle.\n> Source: <https://endoflife.date/ubuntu>"
+              },
+              {
+                "status": "endangered",
+                "ecosystem": "aws-lambda",
+                "product": "aws-lambda",
+                "cycle": "nodejs18.x",
+                "daysUntilEol": 274,
+                "eolDate": "2027-08-31",
+                "supportDate": "2025-09-01",
+                "successor": "nodejs24.x",
+                "sourceUrl": "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html",
+                "locations": [
+                  "template.yaml:8"
+                ],
+                "migrationPlan": "### ⚠️ `aws-lambda nodejs18.x` reaches end-of-life within 365 days\n\nWHERE `aws-lambda nodejs18.x` is scheduled to reach end-of-life on `2027-08-31`,\nthe developer SHALL plan and execute migration to **nodejs24.x** within the next 365 days.\n\n> **Recommended:** Add this upgrade to the next quarterly planning cycle.\n> Source: <https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html>"
+              },
+              {
+                "status": "endangered",
+                "ecosystem": "python",
+                "product": "python",
+                "cycle": "3.11",
+                "daysUntilEol": 335,
+                "eolDate": "2027-10-31",
+                "supportDate": "2024-04-01",
+                "successor": "3.15",
+                "sourceUrl": "https://endoflife.date/python",
+                "locations": [
+                  ".python-version:1"
+                ],
+                "migrationPlan": "### ⚠️ `python 3.11` reaches end-of-life within 365 days\n\nWHERE `python 3.11` is scheduled to reach end-of-life on `2027-10-31`,\nthe developer SHALL plan and execute migration to **python 3.15** within the next 365 days.\n\n> **Recommended:** Add this upgrade to the next quarterly planning cycle.\n> Source: <https://endoflife.date/python>"
+              },
+              {
+                "status": "unknown",
+                "ecosystem": "github-actions",
+                "product": "actions/checkout",
+                "cycle": "3",
+                "daysUntilEol": null,
+                "eolDate": null,
+                "supportDate": null,
+                "successor": null,
+                "sourceUrl": null,
+                "locations": [
+                  ".github/workflows/ci.yml:12"
+                ],
+                "migrationPlan": "### ❓ `actions/checkout 3` — EOL date unknown\n\nWHERE no end-of-life date is available for `actions/checkout 3`,\nthe developer SHALL verify its support status at [endoflife.date](https://endoflife.date/actions%2Fcheckout)\nand at the official vendor documentation before the next release."
+              },
+              {
+                "status": "unknown",
+                "ecosystem": "github-actions",
+                "product": "actions/setup-node",
+                "cycle": "3",
+                "daysUntilEol": null,
+                "eolDate": null,
+                "supportDate": null,
+                "successor": null,
+                "sourceUrl": null,
+                "locations": [
+                  ".github/workflows/ci.yml:13"
+                ],
+                "migrationPlan": "### ❓ `actions/setup-node 3` — EOL date unknown\n\nWHERE no end-of-life date is available for `actions/setup-node 3`,\nthe developer SHALL verify its support status at [endoflife.date](https://endoflife.date/actions%2Fsetup-node)\nand at the official vendor documentation before the next release."
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
