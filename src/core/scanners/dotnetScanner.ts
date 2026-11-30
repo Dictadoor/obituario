@@ -6,16 +6,27 @@
 
 import type { FileEntry } from '../ports.js';
 import type { Artifact, Location } from '../models.js';
+import { dotnetCycle } from '../dotnetCycle.js';
 
 const DECODER = new TextDecoder();
 
-/** Maps a TFM like "net8.0" or "netstandard2.1" to a cycle like "8.0". */
+/**
+ * Maps a TFM to an endoflife.date cycle: "net8.0" and "net8.0-windows" → "8",
+ * "netcoreapp3.1" → "3.1". netstandard is a spec, not a runtime, so it keeps its
+ * own product and is reported as unknown.
+ */
 function tfmToCycle(tfm: string): { product: string; cycle: string } | null {
-  const net = tfm.match(/^net(\d+\.\d+)$/i);
-  if (net && net[1]) return { product: 'dotnet', cycle: net[1] };
+  const net = tfm.match(/^net(\d+\.\d+)(?:-[a-z0-9.]+)?$/i);
+  if (net && net[1]) {
+    const cycle = dotnetCycle(net[1]);
+    return cycle === null ? null : { product: 'dotnet', cycle };
+  }
 
   const core = tfm.match(/^netcoreapp(\d+\.\d+)$/i);
-  if (core && core[1]) return { product: 'dotnet', cycle: core[1] };
+  if (core && core[1]) {
+    const cycle = dotnetCycle(core[1]);
+    return cycle === null ? null : { product: 'dotnet', cycle };
+  }
 
   const std = tfm.match(/^netstandard(\d+\.\d+)$/i);
   if (std && std[1]) return { product: 'dotnet-standard', cycle: std[1] };
@@ -80,10 +91,9 @@ export async function dotnetScanner(files: FileEntry[]): Promise<Artifact[]> {
         if (typeof sdk === 'object' && sdk !== null) {
           const version = (sdk as Record<string, unknown>)['version'];
           if (typeof version === 'string') {
-            // "8.0.100" → cycle "8.0"
-            const parts = version.split('.');
-            if (parts.length >= 2 && parts[0] && parts[1]) {
-              const cycle = `${parts[0]}.${parts[1]}`;
+            // "8.0.100" → cycle "8"; "3.1.426" → cycle "3.1"
+            const cycle = dotnetCycle(version);
+            if (cycle !== null) {
               const lines = text.split('\n');
               const lineIdx = lines.findIndex(l => l.includes('"version"'));
               const loc: Location = {

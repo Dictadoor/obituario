@@ -27,6 +27,11 @@ const EXCLUDED_FILENAMES = new Set([
   'go.sum',
 ]);
 
+/** True for a directory name that is never scanned (FR-30). Lets readers skip it without listing it. */
+export function isExcludedDirName(name: string): boolean {
+  return EXCLUDED_DIRS.has(name);
+}
+
 /** Maximum file size in bytes (1 MB). */
 const MAX_FILE_BYTES = 1_048_576;
 

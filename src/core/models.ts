@@ -69,7 +69,16 @@ export interface EolInfo {
    */
   deadWithUnknownDate?: boolean;
   lts?: boolean;
+  /**
+   * endoflife.date: newest patch of the declared cycle. Provider calendar: the
+   * provider's replacement model. Informational only; never used as a migration target.
+   */
   latestRelease?: string;
+  /**
+   * A still-supported cycle to migrate to, chosen from the same product (and the
+   * same language family for AWS Lambda). Absent when none is known.
+   */
+  successor?: string;
   /** URL of the authoritative deprecation / EOL calendar page. */
   sourceUrl?: string;
 }

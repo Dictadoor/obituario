@@ -5,16 +5,29 @@
 
 import type { FileEntry } from '../ports.js';
 import type { Artifact, Location } from '../models.js';
+import { dotnetCycle } from '../dotnetCycle.js';
 
 const DECODER = new TextDecoder();
+
+/**
+ * Official image names whose endoflife.date slug differs. Other images
+ * (python, ubuntu, ruby, nginx, redis, ...) already use the slug as their name.
+ */
+const DOCKER_IMAGE_PRODUCTS: Readonly<Record<string, string>> = {
+  node: 'nodejs',
+  golang: 'go',
+  postgres: 'postgresql',
+  mongo: 'mongodb',
+};
 
 /**
  * Parses a Docker image reference into (product, cycle).
  * Examples:
  *   "ubuntu:22.04"           → { product: "ubuntu",    cycle: "22.04" }
- *   "node:20-alpine"         → { product: "node",       cycle: "20" }
+ *   "node:20-alpine"         → { product: "nodejs",     cycle: "20" }
  *   "python:3.11-slim"       → { product: "python",     cycle: "3.11" }
- *   "mcr.microsoft.com/dotnet/runtime:8.0" → { product: "dotnet", cycle: "8.0" }
+ *   "postgres:16"            → { product: "postgresql", cycle: "16" }
+ *   "mcr.microsoft.com/dotnet/runtime:8.0" → { product: "dotnet", cycle: "8" }
  *   "scratch"                → null (no EOL concept)
  */
 function parseImageRef(ref: string): { product: string; cycle: string } | null {
@@ -38,12 +51,14 @@ function parseImageRef(ref: string): { product: string; cycle: string } | null {
   const nameLower = imageName.toLowerCase();
 
   if (nameLower.includes('dotnet/runtime') || nameLower.includes('dotnet/sdk') || nameLower.includes('dotnet/aspnet')) {
-    return { product: 'dotnet', cycle: rawCycle };
+    return { product: 'dotnet', cycle: dotnetCycle(rawCycle) ?? rawCycle };
   }
 
-  // Last path segment is the product name (e.g. "library/node" → "node")
+  // Last path segment is the image name (e.g. "library/node" → "node"), mapped to
+  // its endoflife.date slug where the two differ.
   const segments = nameLower.split('/');
-  const product = segments[segments.length - 1] ?? imageName;
+  const image = segments[segments.length - 1] ?? imageName;
+  const product = DOCKER_IMAGE_PRODUCTS[image] ?? image;
 
   // Normalise cycle: for most images keep only major.minor
   const cycleParts = rawCycle.split('.');

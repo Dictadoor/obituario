@@ -3,10 +3,10 @@
  * Produces EARS-formatted Markdown guidance for each finding.
  * EARS grammar: WHEN … SHALL … and WHERE … SHALL …
  *
- * Migration targets use latestRelease from EolInfo (which is a *supported*
- * cycle from the same product, never the last patch of the retiring cycle).
- * When latestRelease is absent we say "the latest stable release" rather than
- * inventing a version number.
+ * Migration targets come only from EolInfo.successor: a still-supported newer
+ * cycle of the same product (same language family for AWS Lambda). When no
+ * successor is known the plan says "the latest stable release of a supported
+ * cycle" rather than inventing a version number.
  */
 
 import type { EolStatus, EolInfo } from './models.js';
@@ -18,6 +18,11 @@ export interface MigrationPlanInput {
   eolInfo: EolInfo;
 }
 
+/** "24" → "nodejs 24"; ids that already name themselves ("nodejs24.x", "gpt-4o") stay as they are. */
+function targetName(product: string, successor: string): string {
+  return /[a-z]/i.test(successor) ? successor : `${product} ${successor}`;
+}
+
 /**
  * Returns an EARS-formatted Markdown string.
  * Never invents dates or version numbers; uses only what EolInfo provides.
@@ -25,10 +30,13 @@ export interface MigrationPlanInput {
 export function generateMigrationPlan(input: MigrationPlanInput): string {
   const { product, cycle, status, eolInfo } = input;
   const name = `${product} ${cycle}`;
-  // latestRelease is a currently-supported cycle, not the last patch of the retired one
-  const upgradeTarget = eolInfo.latestRelease
-    ? ` **${eolInfo.latestRelease}**`
-    : ' the latest stable release';
+  // Only a still-supported successor cycle is ever named as the target. latestRelease
+  // (the newest patch of the declared, possibly retired, cycle) is deliberately ignored.
+  const successor =
+    eolInfo.successor !== undefined && eolInfo.successor !== cycle ? eolInfo.successor : undefined;
+  const upgradeTarget = successor !== undefined
+    ? ` **${targetName(product, successor)}**`
+    : ' the latest stable release of a supported cycle';
   const sourceNote = eolInfo.sourceUrl
     ? `\n> Source: <${eolInfo.sourceUrl}>`
     : '';

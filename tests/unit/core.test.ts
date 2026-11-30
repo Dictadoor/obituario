@@ -32,6 +32,7 @@ import { pythonScanner } from '../../src/core/scanners/pythonScanner.js';
 import { goScanner } from '../../src/core/scanners/goScanner.js';
 import { rubyScanner } from '../../src/core/scanners/rubyScanner.js';
 import { dotnetScanner } from '../../src/core/scanners/dotnetScanner.js';
+import { dotnetCycle } from '../../src/core/dotnetCycle.js';
 import { dockerScanner } from '../../src/core/scanners/dockerScanner.js';
 import { actionsScanner } from '../../src/core/scanners/actionsScanner.js';
 import { lambdaScanner } from '../../src/core/scanners/lambdaScanner.js';
@@ -425,9 +426,46 @@ describe('generateMigrationPlan', () => {
     expect(plan).toMatch(/SHALL/);
   });
 
-  it('uses latestRelease when provided', () => {
-    const plan = generateMigrationPlan({ product: 'nodejs', cycle: '16', status: 'dead', eolInfo: { eolDate: '2020-01-01', latestRelease: '20.11.1' } });
-    expect(plan).toContain('20.11.1');
+  /**
+   * CHANGED (owner requirement): this test used to assert that latestRelease
+   * ("20.11.1") is named as the upgrade target. endoflife.date `latest` is the
+   * newest patch of the declared cycle, so for a retired cycle that advice is
+   * wrong. Only `successor`, a still-supported newer cycle, is ever the target.
+   */
+  it('names the supported successor cycle as the upgrade target', () => {
+    const plan = generateMigrationPlan({
+      product: 'nodejs', cycle: '16', status: 'dead',
+      eolInfo: { eolDate: '2020-01-01', latestRelease: '16.20.2', successor: '22' },
+    });
+    expect(plan).toContain('**nodejs 22**');
+  });
+
+  it('never offers the newest patch of the retired cycle as the target', () => {
+    for (const status of ['dead', 'critical', 'endangered'] as const) {
+      const plan = generateMigrationPlan({
+        product: 'nodejs', cycle: '16', status,
+        eolInfo: { eolDate: '2020-01-01', latestRelease: '16.20.2' },
+      });
+      expect(plan, status).not.toContain('16.20.2');
+      expect(plan, status).toContain('latest stable release of a supported cycle');
+    }
+  });
+
+  it('keeps self-describing successor ids as they are', () => {
+    const lambda = generateMigrationPlan({
+      product: 'aws-lambda', cycle: 'nodejs18.x', status: 'endangered',
+      eolInfo: { eolDate: '2027-08-31', successor: 'nodejs24.x' },
+    });
+    expect(lambda).toContain('**nodejs24.x**');
+    expect(lambda).not.toContain('aws-lambda nodejs24.x');
+  });
+
+  it('ignores a successor equal to the declared cycle', () => {
+    const plan = generateMigrationPlan({
+      product: 'openai', cycle: 'gpt-4o', status: 'dead',
+      eolInfo: { eolDate: '2020-01-01', successor: 'gpt-4o' },
+    });
+    expect(plan).not.toContain('**gpt-4o**');
   });
 
   it('falls back gracefully when latestRelease is absent', () => {
@@ -782,15 +820,16 @@ describe('goScanner', () => {
 });
 
 // ─── Scanner: dockerScanner ───────────────────────────────────────────────────
-// Docker image product names ("node", "python", "ubuntu") are Docker Hub names,
-// kept as-is. They look up against endoflife.date slugs which happen to match.
+// MAPPING CHANGE: image names are mapped to endoflife.date slugs where they
+// differ ("node" → "nodejs", "postgres" → "postgresql"). The old "node" product
+// has no endoflife.date entry, so every Node base image was reported unknown.
 
 describe('dockerScanner', () => {
-  it('detects FROM with tag – product is Docker Hub name "node"', async () => {
+  it('detects FROM with tag – image "node" maps to endoflife.date product "nodejs"', async () => {
     const [a] = await dockerScanner([textEntry('Dockerfile', 'FROM node:18-alpine\nWORKDIR /app\n')]);
     expect(a?.ecosystem).toBe('docker');
-    // Docker Hub image name "node" is intentionally different from nodeScanner's "nodejs"
-    expect(a?.product).toBe('node');
+    // CHANGED from 'node': https://endoflife.date/api/node/18.json does not exist.
+    expect(a?.product).toBe('nodejs');
     expect(a?.cycle).toBe('18');
     expect(a?.locations[0]?.line).toBe(1);
   });
@@ -1047,14 +1086,53 @@ describe('rubyScanner', () => {
 });
 
 // ─── Scanner: dotnetScanner ───────────────────────────────────────────────────
+// CYCLE CHANGE: .NET 5+ cycles were "8.0"/"7.0"; they are now "8"/"7". Measured on
+// 2026-11-29, https://endoflife.date/api/dotnet/8.0.json answers 404 and
+// /api/dotnet/8.json answers 200, so the old cycles always resolved to unknown.
+// .NET Core keeps major.minor ("3.1"), which endoflife.date also uses.
 
 describe('dotnetScanner', () => {
+  it('maps a platform-specific TFM (net8.0-windows) to cycle "8"', async () => {
+    const content = '<Project>\n  <PropertyGroup>\n    <TargetFramework>net8.0-windows</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
+    const [a] = await dotnetScanner([textEntry('Desktop.csproj', content)]);
+    expect(a?.cycle).toBe('8');
+    expect(a?.locations[0]?.line).toBe(3);
+  });
+
+  it('dotnetCycle follows endoflife.date naming for every version shape', () => {
+    expect(dotnetCycle('8.0')).toBe('8');
+    expect(dotnetCycle('8.0.100')).toBe('8');
+    expect(dotnetCycle('10.0.1')).toBe('10');
+    expect(dotnetCycle('8')).toBe('8');
+    expect(dotnetCycle('3.1')).toBe('3.1');
+    expect(dotnetCycle('2.1.818')).toBe('2.1');
+    expect(dotnetCycle('4')).toBeNull();
+    expect(dotnetCycle('latest')).toBeNull();
+  });
+
+  it('maps Microsoft .NET container images to the same cycle naming', async () => {
+    const content = 'FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build\nFROM mcr.microsoft.com/dotnet/aspnet:8\n';
+    const artifacts = await dockerScanner([textEntry('Dockerfile', content)]);
+    expect(artifacts.map(a => `${a.product} ${a.cycle}`)).toEqual(['dotnet 8', 'dotnet 8']);
+  });
+
+  it('maps golang, postgres and mongo images to their endoflife.date slugs', async () => {
+    const content = 'FROM golang:1.22-alpine\nFROM postgres:16\nFROM mongo:7.0\nFROM redis:7.2\n';
+    const artifacts = await dockerScanner([textEntry('Dockerfile', content)]);
+    expect(artifacts.map(a => `${a.product} ${a.cycle}`)).toEqual(['go 1.22', 'postgresql 16', 'mongodb 7.0', 'redis 7.2']);
+  });
+
+  it('keeps major.minor for .NET Core SDKs in global.json', async () => {
+    const [a] = await dotnetScanner([textEntry('global.json', '{"sdk":{"version":"3.1.426"}}')]);
+    expect(a?.cycle).toBe('3.1');
+  });
+
   it('detects TargetFramework from .csproj', async () => {
     const content = '<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
     const [a] = await dotnetScanner([textEntry('MyApp.csproj', content)]);
     expect(a?.ecosystem).toBe('dotnet');
     expect(a?.product).toBe('dotnet');
-    expect(a?.cycle).toBe('8.0');
+    expect(a?.cycle).toBe('8');
     // "<TargetFramework>net8.0</TargetFramework>" is line 3
     expect(a?.locations[0]?.line).toBe(3);
     expect(a?.locations[0]?.file).toBe('MyApp.csproj');
@@ -1064,7 +1142,7 @@ describe('dotnetScanner', () => {
     const content = '<Project>\n  <PropertyGroup>\n    <TargetFrameworks>net8.0;net7.0</TargetFrameworks>\n  </PropertyGroup>\n</Project>\n';
     const artifacts = await dotnetScanner([textEntry('MyLib.csproj', content)]);
     expect(artifacts).toHaveLength(2);
-    expect(artifacts.map(a => a.cycle).sort()).toEqual(['7.0', '8.0']);
+    expect(artifacts.map(a => a.cycle).sort()).toEqual(['7', '8']);
     // Both on line 3
     expect(artifacts[0]?.locations[0]?.line).toBe(3);
     expect(artifacts[1]?.locations[0]?.line).toBe(3);
@@ -1091,14 +1169,14 @@ describe('dotnetScanner', () => {
     const [a] = await dotnetScanner([textEntry('global.json', content)]);
     expect(a?.ecosystem).toBe('dotnet');
     expect(a?.product).toBe('dotnet');
-    expect(a?.cycle).toBe('8.0');
+    expect(a?.cycle).toBe('8');
     expect(a?.locations[0]?.line).toBe(expectedLine);
   });
 
   it('detects TargetFramework in Directory.Build.props', async () => {
     const content = '<Project>\n  <PropertyGroup>\n    <TargetFramework>net8.0</TargetFramework>\n  </PropertyGroup>\n</Project>\n';
     const [a] = await dotnetScanner([textEntry('Directory.Build.props', content)]);
-    expect(a?.cycle).toBe('8.0');
+    expect(a?.cycle).toBe('8');
     expect(a?.locations[0]?.file).toBe('Directory.Build.props');
   });
 

@@ -167,7 +167,8 @@ describe('contract: dotnetScanner', () => {
     const artifacts = await dotnetScanner([entry(path, content)]);
     assertContract(artifacts, 'dotnet', path);
     expect(artifacts[0]?.product).toBe('dotnet');
-    expect(artifacts[0]?.cycle).toBe('8.0');
+    // CHANGED from '8.0': endoflife.date names .NET 5+ cycles by major version.
+    expect(artifacts[0]?.cycle).toBe('8');
   });
 
   it('satisfies shape invariants from global.json sdk.version', async () => {
@@ -175,7 +176,8 @@ describe('contract: dotnetScanner', () => {
     const content = '{\n  "sdk": {\n    "version": "8.0.100"\n  }\n}\n';
     const artifacts = await dotnetScanner([entry(path, content)]);
     assertContract(artifacts, 'dotnet', path);
-    expect(artifacts[0]?.cycle).toBe('8.0');
+    // CHANGED from '8.0': endoflife.date names .NET 5+ cycles by major version.
+    expect(artifacts[0]?.cycle).toBe('8');
   });
 });
 
@@ -198,7 +200,8 @@ describe('contract: dockerScanner', () => {
     const content = 'services:\n  db:\n    image: postgres:16\n';
     const artifacts = await dockerScanner([entry(path, content)]);
     assertContract(artifacts, 'docker', path);
-    expect(artifacts[0]?.product).toBe('postgres');
+    // CHANGED from 'postgres': the endoflife.date slug is "postgresql".
+    expect(artifacts[0]?.product).toBe('postgresql');
     expect(artifacts[0]?.cycle).toBe('16');
     expect(artifacts[0]?.locations[0]?.line).toBe(3);
   });

@@ -8,7 +8,7 @@
  *
  * Product slug alignment:
  *   nodeScanner   → product "nodejs"      (endoflife.date slug)
- *   dockerScanner → product "node"/"ubuntu"/etc. (Docker Hub image name)
+ *   dockerScanner → image name mapped to its endoflife.date slug ("node" → "nodejs")
  *   lambdaScanner → product "aws-lambda", cycle = raw runtime ID
  *                   (endoflife.date: GET /api/aws-lambda/{cycle}.json)
  *   goScanner     → product "go"

@@ -17,16 +17,18 @@
  *             → evaluator sees null + deadWithUnknownDate and returns dead
  *             → distinct from 404/missing data (unknown)
  *
- * `latestRelease` strategy:
- *   endoflife.date returns `latest` = the newest patch of the *queried cycle*,
- *   not a recommended successor.  We store it as-is for display ("latest patch
- *   of this cycle") and callers (migrationPlan) append "or a newer supported
- *   cycle" guidance when status is dead/critical.  The AI model calendar
- *   carries curated latestRelease values pointing to actual successors.
+ * Migration targets:
+ *   endoflife.date `latest` is the newest patch of the *queried* cycle, so it is
+ *   stored as `latestRelease` for information only and is never a target. When a
+ *   Clock is supplied, the fetcher also reads the product's cycle list
+ *   (GET /api/{product}.json, cached once per product) and sets `successor` to a
+ *   still-supported newer cycle chosen by pickSuccessor (same language family for
+ *   AWS Lambda). No successor is computed for noEolPlanned cycles.
  */
 
-import type { HttpClient } from './ports.js';
+import type { Clock, HttpClient } from './ports.js';
 import type { EolInfo } from './models.js';
+import { pickSuccessor } from './successor.js';
 
 const BASE_URL = 'https://endoflife.date/api';
 
@@ -69,8 +71,26 @@ function isEolDateResponse(val: unknown): val is EolDateResponse {
  *   null    = 404 or unrecognised body (cycle truly unknown)
  *   EolInfo = structured data (eolDate may still be null — see semantics above)
  */
-export function createEolFetcher(http: HttpClient) {
+export function createEolFetcher(http: HttpClient, clock?: Clock) {
   const cache = new Map<string, EolInfo | null>();
+  const productLists = new Map<string, Promise<unknown>>();
+
+  /** The product's cycle list, fetched at most once per product; null on any failure. */
+  const productList = (product: string): Promise<unknown> => {
+    let pending = productLists.get(product);
+    if (pending === undefined) {
+      pending = (async () => {
+        try {
+          const response = await http.get(`${BASE_URL}/${encodeURIComponent(product)}.json`);
+          return response.ok ? await response.json() : null;
+        } catch {
+          return null;
+        }
+      })();
+      productLists.set(product, pending);
+    }
+    return pending;
+  };
 
   return async function fetchEolInfo(
     product: string,
@@ -121,6 +141,12 @@ export function createEolFetcher(http: HttpClient) {
       // 404 → product/cycle entirely unknown → result stays null
     } catch {
       // Network error → result stays null; real tests never reach here (mocked)
+    }
+
+    if (result !== null && clock !== undefined && result.noEolPlanned !== true) {
+      const today = clock.now().toISOString().slice(0, 10);
+      const successor = pickSuccessor(await productList(product), product, cycle, today);
+      if (successor !== null) result.successor = successor;
     }
 
     cache.set(cacheKey, result);

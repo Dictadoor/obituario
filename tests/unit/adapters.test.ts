@@ -73,6 +73,11 @@ describe('NodeFileReader on tests/fixtures/sample-repo', () => {
     await expect(new NodeFileReader(`${SAMPLE_REPO}-missing`).list()).rejects.toThrow();
   });
 
+  it('does not descend into excluded directories (vendor/legacy/go.mod is never listed)', async () => {
+    const files = await new NodeFileReader(SAMPLE_REPO).list();
+    expect(files.some(f => f.path.startsWith('vendor/'))).toBe(false);
+  });
+
   describe('through scanRepo', () => {
     const clock: Clock = { now: () => new Date('2026-11-01T00:00:00Z') };
     const noData: HttpClient = { get: async () => ({ ok: false, status: 404, json: async () => null }) };
@@ -90,8 +95,9 @@ describe('NodeFileReader on tests/fixtures/sample-repo', () => {
       expect(where('python:python:3.11')).toEqual(['.python-version:1']);
       expect(where('go:go:1.21')).toEqual(['go.mod:3']);
       expect(where('ruby:ruby:3.2')).toEqual(['.ruby-version:1']);
-      expect(where('dotnet:dotnet:8.0')).toEqual(['global.json:3']);
-      expect(where('docker:node:18')).toEqual(['Dockerfile:1', 'Dockerfile:6']);
+      // CHANGED from 'dotnet:dotnet:8.0' and 'docker:node:18': canonical endoflife.date ids.
+      expect(where('dotnet:dotnet:8')).toEqual(['global.json:3']);
+      expect(where('docker:nodejs:18')).toEqual(['Dockerfile:1', 'Dockerfile:6']);
       expect(where('github-actions:ubuntu:22.04')).toEqual(['.github/workflows/ci.yml:10']);
       expect(where('aws-lambda:aws-lambda:nodejs18.x')).toEqual(['template.yaml:8']);
     });

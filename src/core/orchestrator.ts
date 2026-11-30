@@ -12,9 +12,11 @@
  * All I/O is injected; this module has no side effects of its own.
  */
 
-import type { Clock, FileReader, HttpClient } from './ports.js';
+import type { Clock, FileEntry, FileReader, HttpClient } from './ports.js';
 import type { ScanResult, ScanSummary, Finding, EolStatus, EolInfo } from './models.js';
 import { shouldExclude } from './exclusions.js';
+import { isScanTarget } from './scanTargets.js';
+import { mapBounded } from './concurrency.js';
 import { runAllScanners } from './scanners/index.js';
 import { mergeArtifacts } from './merger.js';
 import { createEolFetcher } from './eolFetcher.js';
@@ -37,6 +39,9 @@ const ZERO_COUNTS: Record<EolStatus, number> = {
   unknown: 0,
 };
 
+/** Maximum files read at once. */
+const READ_CONCURRENCY = 16;
+
 /** Ecosystems whose EOL data comes from the static AI model calendar, not endoflife.date. */
 const PROVIDER_CALENDAR_ECOSYSTEMS = new Set(['ai-model']);
 
@@ -51,22 +56,18 @@ export async function scanRepo(deps: OrchestratorDeps): Promise<ScanResult> {
   // 1. List all files
   const allFiles = await fileReader.list();
 
-  // 2. Filter by exclusion rules; read head bytes for binary check
-  const candidateFiles = await Promise.all(
-    allFiles.map(async (entry) => {
-      if (shouldExclude(entry.path, entry.size)) return null;
-      const bytes = await entry.read();
-      if (shouldExclude(entry.path, entry.size, bytes)) return null;
-      // Wrap with already-read bytes so scanners don't re-read
-      return {
-        path: entry.path,
-        size: entry.size,
-        read: async () => bytes,
-      };
-    }),
-  );
+  // 2. Open only files some scanner can read (isScanTarget is a tested superset of
+  //    what the scanners accept) and that pass path and size exclusions. Reads run
+  //    with bounded concurrency so a large local folder cannot exhaust file handles.
+  const eligible = allFiles.filter(entry => isScanTarget(entry.path) && !shouldExclude(entry.path, entry.size));
+  const opened = await mapBounded(eligible, READ_CONCURRENCY, async (entry): Promise<FileEntry | null> => {
+    const bytes = await entry.read();
+    if (shouldExclude(entry.path, entry.size, bytes)) return null;
+    // Wrap with already-read bytes so scanners don't re-read
+    return { path: entry.path, size: entry.size, read: async () => bytes };
+  });
 
-  const files = candidateFiles.filter((f): f is NonNullable<typeof f> => f !== null);
+  const files = opened.filter((f): f is FileEntry => f !== null);
 
   // 3. Scan for artifacts
   const rawArtifacts = await runAllScanners(files);
@@ -75,16 +76,25 @@ export async function scanRepo(deps: OrchestratorDeps): Promise<ScanResult> {
   const mergedArtifacts = mergeArtifacts(rawArtifacts);
 
   // 5. Resolve EOL info, evaluate, and build findings
-  const fetchEolInfo = createEolFetcher(httpClient);
+  const fetchEolInfo = createEolFetcher(httpClient, clock);
   const findings: Finding[] = [];
 
   for (const artifact of mergedArtifacts) {
     let eolInfo: EolInfo;
 
     if (PROVIDER_CALENDAR_ECOSYSTEMS.has(artifact.ecosystem)) {
-      // Use static AI model calendar; never hits the network
+      // Use static AI model calendar; never hits the network. The provider's
+      // replacement model is the successor, unless it names the model itself.
       const entry = lookupAiModel(artifact.product, artifact.cycle);
-      eolInfo = entry ?? { eolDate: null };
+      eolInfo =
+        entry === null
+          ? { eolDate: null }
+          : {
+              ...entry,
+              ...(entry.latestRelease !== undefined && entry.latestRelease !== artifact.cycle
+                ? { successor: entry.latestRelease }
+                : {}),
+            };
     } else {
       // Use endoflife.date API.
       // For aws-lambda the scanner emits product="aws-lambda" and cycle=raw runtime ID
