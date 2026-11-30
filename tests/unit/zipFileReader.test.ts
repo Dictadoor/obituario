@@ -4,10 +4,10 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { wrapperRoot, ZipFileReader } from '../../src/adapters/ZipFileReader.js';
+import { gitArchiveCommit, wrapperRoot, ZipFileReader } from '../../src/adapters/ZipFileReader.js';
 import { scanRepo } from '../../src/core/orchestrator.js';
 import { ArchiveError, DEFAULT_ARCHIVE_LIMITS, type ArchiveErrorCode } from '../../src/core/archiveLimits.js';
-import { makeZip, makeZipball } from '../helpers/zip.js';
+import { FIXTURE_COMMIT, makeZip, makeZipball, withComment } from '../helpers/zip.js';
 
 const decoder = new TextDecoder();
 
@@ -54,8 +54,17 @@ describe('ZipFileReader – listing', () => {
     expect(paths).toEqual([...paths].sort());
   });
 
+  // CHANGED (audit fix): this archive has no git archive comment, so its single
+  // top-level folder "root" is part of the repository and is no longer stripped.
+  // It used to expect ['b.txt', 'src/a.txt']. Normalisation is still what is tested.
   it('normalises backslash separators and a leading ./', async () => {
     const zip = makeZip({ 'root\\src\\a.txt': '1', './root/b.txt': '2' });
+    const paths = (await new ZipFileReader(zip).list()).map(f => f.path);
+    expect(paths).toEqual(['root/b.txt', 'root/src/a.txt']);
+  });
+
+  it('applies the same normalisation inside a GitHub archive, then strips its wrapper', async () => {
+    const zip = withComment(makeZip({ 'repo-main\\src\\a.txt': '1', './repo-main/b.txt': '2' }), FIXTURE_COMMIT);
     const paths = (await new ZipFileReader(zip).list()).map(f => f.path);
     expect(paths).toEqual(['b.txt', 'src/a.txt']);
   });
@@ -65,9 +74,9 @@ describe('ZipFileReader – listing', () => {
   });
 });
 
-describe('ZipFileReader – dot-folder roots are repository paths, not wrappers (regression)', () => {
-  const ci = 'name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-22.04\n    steps:\n      - uses: actions/checkout@v3\n';
+const ci = 'name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-22.04\n    steps:\n      - uses: actions/checkout@v3\n';
 
+describe('ZipFileReader – dot-folder roots are repository paths, not wrappers (regression)', () => {
   it('keeps .github/workflows/ci.yml when it is the only file in the archive', async () => {
     const files = await new ZipFileReader(makeZip({ '.github/workflows/ci.yml': ci })).list();
     expect(files.map(f => f.path)).toEqual(['.github/workflows/ci.yml']);
@@ -88,19 +97,95 @@ describe('ZipFileReader – dot-folder roots are repository paths, not wrappers 
     expect(files.map(f => f.path)).toEqual(['.github/workflows/ci.yml']);
   });
 
+  // CHANGED (audit fix): GitHub's Download ZIP is recognised by its git archive
+  // commit comment (measured), not by folder shape; this fixture now carries one.
   it('still strips a "Download ZIP" style repo-branch wrapper', async () => {
-    const files = await new ZipFileReader(makeZip({ 'obituario-main/.nvmrc': '18\n', 'obituario-main/.github/workflows/ci.yml': ci })).list();
+    const zip = makeZipball({ '.nvmrc': '18\n', '.github/workflows/ci.yml': ci }, 'obituario-main');
+    const files = await new ZipFileReader(zip).list();
     expect(files.map(f => f.path)).toEqual(['.github/workflows/ci.yml', '.nvmrc']);
   });
 
+  // CHANGED (audit fix): wrapperRoot now takes whether the archive is GitHub-generated.
   it.each([
-    [['.github/workflows/ci.yml', '.github/dependabot.yml'], null],
-    [['.circleci/config.yml'], null],
-    [['repo-main/a.txt', 'repo-main/b/c.txt'], 'repo-main'],
-    [['a.txt', 'repo-main/b.txt'], null],
-    [[], null],
-  ])('wrapperRoot(%j) = %j', (paths, expected) => {
-    expect(wrapperRoot(paths)).toBe(expected);
+    [['.github/workflows/ci.yml', '.github/dependabot.yml'], true, null],
+    [['.circleci/config.yml'], true, null],
+    [['repo-main/a.txt', 'repo-main/b/c.txt'], true, 'repo-main'],
+    [['Dictadoor-obituario-e445536/a.txt'], true, 'Dictadoor-obituario-e445536'],
+    [['infra/Dockerfile'], true, null],
+    [['repo-main/a.txt', 'repo-main/b/c.txt'], false, null],
+    [['infra/Dockerfile'], false, null],
+    [['a.txt', 'repo-main/b.txt'], true, null],
+    [[], true, null],
+  ])('wrapperRoot(%j, github=%s) = %j', (paths, github, expected) => {
+    expect(wrapperRoot(paths, github)).toBe(expected);
+  });
+});
+
+describe('ZipFileReader – top-level folders that belong to the repository (audit regression)', () => {
+  const http = { get: async () => ({ ok: false, status: 404, json: async () => null }) };
+  const clock = { now: () => new Date('2026-11-29T00:00:00Z') };
+  const located = async (zip: Uint8Array) => {
+    const result = await scanRepo({ fileReader: new ZipFileReader(zip), httpClient: http, clock });
+    return result.findings.map(f => `${f.artifact.product} ${f.artifact.cycle} @ ${f.artifact.locations.map(l => `${l.file}:${l.line}`).join(', ')}`).sort();
+  };
+
+  it('reports infra/Dockerfile:1, not Dockerfile:1, for a ZIP holding only infra/Dockerfile', async () => {
+    expect(await located(makeZip({ 'infra/Dockerfile': 'FROM node:18-alpine\nWORKDIR /app\n' }))).toEqual(['nodejs 18 @ infra/Dockerfile:1']);
+  });
+
+  it('reports .github/workflows/ci.yml for a ZIP holding only the workflow', async () => {
+    expect(await located(makeZip({ '.github/workflows/ci.yml': ci }))).toEqual([
+      'actions/checkout 3 @ .github/workflows/ci.yml:7',
+      'ubuntu 22.04 @ .github/workflows/ci.yml:5',
+    ]);
+  });
+
+  it('strips a GitHub archive wrapper and keeps the folders inside it', async () => {
+    const zip = makeZipball({ 'infra/Dockerfile': 'FROM node:18-alpine\n', '.github/workflows/ci.yml': ci }, 'Dictadoor-obituario-e445536');
+    expect(await located(zip)).toEqual([
+      'actions/checkout 3 @ .github/workflows/ci.yml:7',
+      'nodejs 18 @ infra/Dockerfile:1',
+      'ubuntu 22.04 @ .github/workflows/ci.yml:5',
+    ]);
+  });
+
+  it('keeps a user-zipped project folder as part of the paths', async () => {
+    expect(await located(makeZip({ 'my-project/infra/Dockerfile': 'FROM node:18\n' }))).toEqual(['nodejs 18 @ my-project/infra/Dockerfile:1']);
+  });
+
+  it('does not treat a non-commit comment as a GitHub archive', async () => {
+    const zip = withComment(makeZip({ 'repo-main/Dockerfile': 'FROM node:18\n' }), 'made with my zip tool');
+    expect(await located(zip)).toEqual(['nodejs 18 @ repo-main/Dockerfile:1']);
+  });
+});
+
+describe('gitArchiveCommit', () => {
+  it('reads the commit ID from the ZIP comment, as GitHub writes it', () => {
+    expect(gitArchiveCommit(makeZipball({ 'a.txt': '1' }))).toBe(FIXTURE_COMMIT);
+  });
+
+  it('returns null without a comment, with another comment, or for non-ZIP bytes', () => {
+    expect(gitArchiveCommit(makeZip({ 'a.txt': '1' }))).toBeNull();
+    expect(gitArchiveCommit(withComment(makeZip({ 'a.txt': '1' }), 'ABC1234ABC1234ABC1234ABC1234ABC1234ABC12'))).toBeNull();
+    expect(gitArchiveCommit(withComment(makeZip({ 'a.txt': '1' }), `${FIXTURE_COMMIT}x`))).toBeNull();
+    expect(gitArchiveCommit(new TextEncoder().encode('not a zip at all, just text'))).toBeNull();
+    expect(gitArchiveCommit(new Uint8Array(5))).toBeNull();
+  });
+
+  it('ignores a signature-looking sequence that is not the real end record', () => {
+    const zip = makeZip({ 'a.txt': '1' });
+    const fake = new Uint8Array(zip.length + 30);
+    fake.set(zip);
+    // Trailing junk after the record: the comment length no longer ends at EOF.
+    expect(gitArchiveCommit(fake)).toBeNull();
+  });
+});
+
+describe('ZipFileReader – explicit GitHub zipball option', () => {
+  it('strips the wrapper when the caller says the bytes are a GitHub zipball, even without a comment', async () => {
+    const zip = makeZip({ 'octo-hello-abc1234/infra/Dockerfile': 'FROM node:18\n' });
+    expect((await new ZipFileReader(zip, undefined, { wrapper: 'github' }).list()).map(f => f.path)).toEqual(['infra/Dockerfile']);
+    expect((await new ZipFileReader(zip).list()).map(f => f.path)).toEqual(['octo-hello-abc1234/infra/Dockerfile']);
   });
 });
 

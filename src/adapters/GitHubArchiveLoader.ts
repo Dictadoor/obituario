@@ -99,7 +99,7 @@ export async function loadGitHubArchive(
       if (controller.signal.aborted) throw new ArchiveError('timeout', 'The download from GitHub timed out.');
       throw new ArchiveError('network', 'The download from GitHub was interrupted.');
     }
-    return { reader: new ZipFileReader(data, limits), repo, bytes: data.length };
+    return { reader: new ZipFileReader(data, limits, { wrapper: 'github' }), repo, bytes: data.length };
   } finally {
     clearTimeout(timer);
   }
