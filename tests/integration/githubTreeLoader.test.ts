@@ -257,6 +257,32 @@ describe('loadGitHubTree – file selection and paths', () => {
     expect((await loaded.reader.list()).map(f => f.path)).toContain(path);
   });
 
+  it('downloads compose.yaml, compose.yml and a flagged Dockerfile, and the scan finds their images (QA audit)', async () => {
+    const repo = standardRepo();
+    const added: Record<string, string> = {
+      'compose.yaml': 'services:\n  web:\n    image: "node:18.20.8-alpine" # pinned\n',
+      'deploy/compose.yml': "services:\n  db:\n    image: 'postgres:16'\n",
+      'Dockerfile': '# build\nFROM --platform=$BUILDPLATFORM node:18-alpine AS app-base\n',
+    };
+    for (const [path, text] of Object.entries(added)) {
+      repo.tree.push(blob(path, text));
+      repo.files[`${SHA}/${path}`] = text;
+    }
+    const { fetch, calls } = fakeGitHub(repo);
+    const loaded = await loadGitHubTree('https://github.com/octo/hello', { fetch });
+    for (const path of Object.keys(added)) {
+      expect(rawCalls(calls).some(c => c.url === `https://raw.githubusercontent.com/octo/hello/${SHA}/${path}`), path).toBe(true);
+    }
+    const http: HttpClient = { get: async () => ({ ok: false, status: 404, json: async () => null }) };
+    const clock: Clock = { now: () => new Date('2026-11-30T00:00:00Z') };
+    const result = await scanRepo({ fileReader: loaded.reader, httpClient: http, clock });
+    const docker = result.findings
+      .filter(f => f.artifact.ecosystem === 'docker')
+      .flatMap(f => f.artifact.locations.map(l => `${f.artifact.product} ${f.artifact.cycle} @ ${l.file}:${l.line}`))
+      .sort();
+    expect(docker).toEqual(['nodejs 18 @ Dockerfile:2', 'nodejs 18 @ compose.yaml:3', 'postgresql 16 @ deploy/compose.yml:3']);
+  });
+
   it('returns an empty reader for a repository with no scannable files', async () => {
     const repo = standardRepo();
     repo.tree = [blob('README.md', '# hi\n')];

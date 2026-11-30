@@ -9,6 +9,7 @@
  */
 
 import { SCANNABLE_EXTENSIONS } from './scanners/aiModelScanner.js';
+import { isComposeFile } from './scanners/dockerScanner.js';
 
 /** Files recognised by exact name by the version scanners. */
 const EXACT_NAMES = new Set([
@@ -43,7 +44,7 @@ export function isScanTarget(path: string): boolean {
   const name = path.slice(path.lastIndexOf('/') + 1);
   if (EXACT_NAMES.has(name)) return true;
   if (name === 'Dockerfile' || name.startsWith('Dockerfile.')) return true;
-  if (name.startsWith('docker-compose') && (name.endsWith('.yml') || name.endsWith('.yaml'))) return true;
+  if (isComposeFile(name)) return true;
   const ext = extensionOf(name);
   if (INFRA_EXTENSIONS.has(ext)) return true;
   // Includes .github/workflows/*.yml and every source file the AI model scanner reads.

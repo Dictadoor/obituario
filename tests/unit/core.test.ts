@@ -33,7 +33,7 @@ import { goScanner } from '../../src/core/scanners/goScanner.js';
 import { rubyScanner } from '../../src/core/scanners/rubyScanner.js';
 import { dotnetScanner } from '../../src/core/scanners/dotnetScanner.js';
 import { dotnetCycle } from '../../src/core/dotnetCycle.js';
-import { dockerScanner } from '../../src/core/scanners/dockerScanner.js';
+import { composeImage, dockerScanner, fromImage } from '../../src/core/scanners/dockerScanner.js';
 import { actionsScanner } from '../../src/core/scanners/actionsScanner.js';
 import { lambdaScanner } from '../../src/core/scanners/lambdaScanner.js';
 import { aiModelScanner } from '../../src/core/scanners/aiModelScanner.js';
@@ -856,6 +856,129 @@ describe('dockerScanner', () => {
     expect(a?.product).toBe('python');
     expect(a?.cycle).toBe('3.11');
     expect(a?.locations[0]?.line).toBe(3);
+  });
+});
+
+// ─── QA audit regressions: FROM flags, Node tags, Compose files ───────────────
+
+describe('dockerScanner – FROM with flags (QA audit, finding 1)', () => {
+  // Same shape as docker/getting-started@2fc666a: the Node stage is on line 8,
+  // after a --platform flag, and later stages build FROM a stage name.
+  const tutorial = [
+    '# Install the base requirements for the app.',
+    '# This stage is to support development.',
+    'FROM --platform=$BUILDPLATFORM python:alpine AS base',
+    'WORKDIR /app',
+    'COPY requirements.txt .',
+    'RUN pip install -r requirements.txt',
+    '',
+    'FROM --platform=$BUILDPLATFORM node:18-alpine AS app-base',
+    'WORKDIR /app',
+    '',
+    'FROM app-base AS test',
+    'FROM --platform=$BUILDPLATFORM base AS dev',
+    'FROM --platform=$TARGETPLATFORM nginx:1.31.9-alpine',
+    '',
+  ].join('\n');
+
+  it('reports Node.js 18 at Dockerfile:8 for FROM --platform=$BUILDPLATFORM node:18-alpine AS app-base', async () => {
+    const artifacts = await dockerScanner([textEntry('Dockerfile', tutorial)]);
+    const node = artifacts.find(a => a.product === 'nodejs');
+    expect(node?.cycle).toBe('18');
+    expect(node?.locations[0]).toEqual({ file: 'Dockerfile', line: 8, raw: 'FROM --platform=$BUILDPLATFORM node:18-alpine AS app-base' });
+  });
+
+  it('skips untagged images and stage names after a flag, and keeps other flagged images', async () => {
+    const artifacts = await dockerScanner([textEntry('Dockerfile', tutorial)]);
+    expect(artifacts.map(a => `${a.product} ${a.cycle} @ ${a.locations[0]?.line}`)).toEqual(['nodejs 18 @ 8', 'nginx 1.31 @ 13']);
+  });
+
+  it('handles lowercase from, several flags, a CRLF line ending and a registry port', async () => {
+    const content = 'from --platform=linux/amd64 --some-flag=x node:20-alpine as build\r\nFROM localhost:5000/node\r\nFROM localhost:5000/ubuntu:22.04\r\n';
+    const artifacts = await dockerScanner([textEntry('Dockerfile', content)]);
+    expect(artifacts.map(a => `${a.product} ${a.cycle} @ ${a.locations[0]?.line}`)).toEqual(['nodejs 20 @ 1', 'ubuntu 22.04 @ 3']);
+  });
+
+  it.each([
+    ['FROM --platform=$BUILDPLATFORM node:18-alpine AS app-base', 'node:18-alpine'],
+    ['FROM node:18', 'node:18'],
+    ['  FROM   --platform=linux/arm64   ubuntu:22.04', 'ubuntu:22.04'],
+    ['FROM --platform=linux/amd64', null],
+    ['FROM', null],
+    ['RUN echo FROM node:18', null],
+  ])('fromImage(%j) = %j', (line, expected) => {
+    expect(fromImage(line)).toBe(expected);
+  });
+});
+
+describe('dockerScanner – Node.js tags map to the major cycle (QA audit, finding 2)', () => {
+  it.each([
+    ['node:18', '18'],
+    ['node:18.20', '18'],
+    ['node:18.20.8-alpine', '18'],
+    ['node:18-alpine3.20', '18'],
+    ['docker.io/library/node:22.11.0-bookworm-slim', '22'],
+  ])('FROM %s → nodejs %s', async (image, cycle) => {
+    const [a] = await dockerScanner([textEntry('Dockerfile', `FROM ${image}\n`)]);
+    expect(`${a?.product} ${a?.cycle}`).toBe(`nodejs ${cycle}`);
+  });
+
+  it('keeps the existing major.minor rule for other images', async () => {
+    const content = 'FROM python:3.11\nFROM python:3.11.9-slim\nFROM ubuntu:22.04\nFROM golang:1.22.5\nFROM postgres:16\n';
+    const artifacts = await dockerScanner([textEntry('Dockerfile', content)]);
+    expect(artifacts.map(a => `${a.product} ${a.cycle}`)).toEqual(['python 3.11', 'python 3.11', 'ubuntu 22.04', 'go 1.22', 'postgresql 16']);
+  });
+});
+
+describe('dockerScanner – Compose files (QA audit, finding 3)', () => {
+  const compose = [
+    'services:',
+    '  web:',
+    '    image: node:18.20.8-alpine # pinned for the demo',
+    '  db:',
+    '    image: "postgres:16"   # quoted',
+    '  cache:',
+    "    image: 'redis:7.2'",
+    '  docs:',
+    '    image: python:3.11-slim\t# tab before the comment',
+    '  # image: ubuntu:20.04',
+    '  build-only:',
+    '    image:',
+    '',
+  ].join('\n');
+
+  it.each(['compose.yaml', 'compose.yml', 'compose.override.yaml', 'docker-compose.yml', 'docker-compose.prod.yaml', 'deploy/compose.yaml'])(
+    'reads image declarations in %s',
+    async path => {
+      const artifacts = await dockerScanner([textEntry(path, compose)]);
+      expect(artifacts.map(a => `${a.product} ${a.cycle} @ ${a.locations[0]?.file}:${a.locations[0]?.line}`)).toEqual([
+        `nodejs 18 @ ${path}:3`,
+        `postgresql 16 @ ${path}:5`,
+        `redis 7.2 @ ${path}:7`,
+        `python 3.11 @ ${path}:9`,
+      ]);
+    },
+  );
+
+  it.each(['composer.yaml', 'my-compose.yml', 'compose.json', 'compose.yaml.bak'])('ignores %s', async path => {
+    expect(await dockerScanner([textEntry(path, compose)])).toHaveLength(0);
+  });
+
+  it.each([
+    ['    image: node:18 # comment', 'node:18'],
+    ['    image: "node:18" # comment', 'node:18'],
+    ["    image: 'node:18'", 'node:18'],
+    // YAML needs whitespace after the colon of a key; this is one plain scalar.
+    ['    image:"node:18"', null],
+    ['    image: node:18\r', 'node:18'],
+    ['    image: "node:18"x', null],
+    ['    image: "node:18', null],
+    ['    image: # nothing', null],
+    ['    image: two words', null],
+    ['    image: ""', null],
+    ['    image: app#v2', 'app#v2'],
+  ])('composeImage(%j) = %j', (line, expected) => {
+    expect(composeImage(line)).toBe(expected);
   });
 });
 
