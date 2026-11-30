@@ -5,6 +5,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
+import { repoFromSearch } from './deepLink.js';
 import { createScanServices } from './scanService.js';
 import './styles.css';
 
@@ -21,6 +22,12 @@ if (root === null) throw new Error('Root element not found');
 
 createRoot(root).render(
   <StrictMode>
-    <App services={createScanServices()} storage={safeStorage()} languages={navigator.languages} />
+    <App
+      services={createScanServices()}
+      storage={safeStorage()}
+      languages={navigator.languages}
+      initialRepo={repoFromSearch(window.location.search)}
+      replaceSearch={search => window.history.replaceState(null, '', search)}
+    />
   </StrictMode>,
 );

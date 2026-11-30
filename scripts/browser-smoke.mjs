@@ -11,8 +11,10 @@
  * if any check fails.
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { strToU8, zipSync } from 'fflate';
 import { chromium } from 'playwright-core';
 
 const appUrl = process.argv[2];
@@ -83,6 +85,83 @@ try {
     const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
     check('no horizontal scrolling at 320 px', widths.scroll <= widths.client, widths);
     await page.screenshot({ path: 'docs/evidence/demo-320-es.png', fullPage: false });
+    await page.close();
+  }
+
+  // ── Migration plan: Copy as Markdown and Download Markdown ──
+  {
+    const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: 'en-US', acceptDownloads: true });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(appUrl).origin });
+    const page = await context.newPage();
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Read the demo edition' }).click();
+    await page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 15000 });
+    await page.getByRole('button', { name: 'Read the migration plan for nodejs 18, Node.js runtime' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+
+    await dialog.getByRole('button', { name: 'Copy as Markdown' }).click();
+    await dialog.getByText('Copied to the clipboard').waitFor({ timeout: 5000 });
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+
+    const [download] = await Promise.all([
+      page.waitForEvent('download', { timeout: 10000 }),
+      dialog.getByRole('button', { name: 'Download Markdown' }).click(),
+    ]);
+    const downloadedPath = await download.path();
+    const downloaded = downloadedPath ? readFileSync(downloadedPath, 'utf8') : '';
+    await dialog.getByText('Downloaded as obituario-nodejs-18.md').waitFor({ timeout: 5000 });
+
+    check('Copy as Markdown puts the plan on the clipboard', copied.startsWith('### ⚰️ `nodejs 18` is end-of-life') && copied.includes('**nodejs 26**'), { copiedChars: copied.length });
+    check('Download Markdown saves obituario-nodejs-18.md', download.suggestedFilename() === 'obituario-nodejs-18.md', { suggestedFilename: download.suggestedFilename() });
+    // The Windows clipboard returns CRLF line endings on read; the file keeps the plan's LF.
+    const clipboardLf = copied.replace(/\r\n/g, '\n');
+    check('downloaded file has the same Markdown as the clipboard (line endings normalised)', downloaded === clipboardLf && downloaded.length > 0, {
+      downloadedChars: downloaded.length,
+      clipboardChars: copied.length,
+      clipboardCrlf: copied.includes('\r\n'),
+      downloadedCrlf: downloaded.includes('\r\n'),
+    });
+    await page.screenshot({ path: 'docs/evidence/plan-actions-1280.png' });
+    await context.close();
+  }
+
+  // ── ZIP upload containing only .github/workflows/ci.yml (regression) ──
+  {
+    const zipPath = join(tmpdir(), `obituario-workflow-only-${process.pid}.zip`);
+    const workflow = 'name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-22.04\n    steps:\n      - uses: actions/checkout@v3\n';
+    writeFileSync(zipPath, zipSync({ '.github/workflows/ci.yml': strToU8(workflow) }));
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    await page.locator('input[type="file"][accept*=".zip"]').setInputFiles(zipPath);
+    await page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 30000 });
+    const source = await page.locator('.notices__source').innerText();
+    const ubuntu = page.getByRole('article', { name: 'ubuntu 22.04 GitHub Actions' });
+    const ubuntuFound = (await ubuntu.count()) === 1;
+    const location = ubuntuFound ? await ubuntu.locator('.notice__locations').innerText() : null;
+    const notices = await page.getByRole('article').count();
+    check('ZIP with only .github/workflows/ci.yml keeps the workflow path and finds its runner', ubuntuFound && location === '.github/workflows/ci.yml:5' && notices === 2, { source, notices, location });
+    await page.screenshot({ path: 'docs/evidence/zip-workflow-only-1280.png' });
+    await page.close();
+    rmSync(zipPath, { force: true });
+  }
+
+  // ── ?repo= deep link scans on load, with no clicks ──
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+    const deepLink = `${appUrl}?repo=${repoUrl.replace(/^https:\/\/github\.com\//, '')}`;
+    const started = Date.now();
+    await page.goto(deepLink, { waitUntil: 'domcontentloaded' });
+    const outcome = await Promise.race([
+      page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 120000 }).then(() => 'notices'),
+      page.getByRole('alert').waitFor({ timeout: 120000 }).then(() => 'alert'),
+    ]);
+    const source = outcome === 'notices' ? await page.locator('.notices__source').innerText() : await page.getByRole('alert').innerText();
+    const field = await page.getByLabel('Public GitHub repository').inputValue();
+    const url = page.url();
+    check('?repo= deep link scans the repository without any click', outcome === 'notices' && /^github\.com\/.+ at commit [0-9a-f]{7}/.test(source), {
+      deepLink, elapsedMs: Date.now() - started, source, field, url,
+    });
     await page.close();
   }
 

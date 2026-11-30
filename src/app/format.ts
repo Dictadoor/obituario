@@ -45,6 +45,16 @@ export function findingName(finding: Finding): string {
   return `${finding.artifact.product} ${finding.artifact.cycle}`;
 }
 
+/** File name for a downloaded plan, e.g. "obituario-nodejs-18.md" or "obituario-actions-checkout-3.md". */
+export function planFileName(finding: Finding): string {
+  const slug = `${finding.artifact.product}-${finding.artifact.cycle}`
+    .replace(/[^A-Za-z0-9._-]+/g, '-')
+    .replace(/-{2,}/g, '-')
+    .replace(/^[-.]+|[-.]+$/g, '')
+    .slice(0, 80);
+  return `obituario-${slug === '' ? 'plan' : slug}.md`;
+}
+
 /** Stable id for a notice, usable in DOM ids. */
 export function findingId(finding: Finding): string {
   const raw = `${finding.artifact.ecosystem}-${finding.artifact.product}-${finding.artifact.cycle}`;

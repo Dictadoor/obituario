@@ -4,6 +4,7 @@ import { Masthead } from './components/Masthead.js';
 import { MigrationDialog } from './components/MigrationDialog.js';
 import { Notices } from './components/Notices.js';
 import { ScanForm } from './components/ScanForm.js';
+import { searchForRepo } from './deepLink.js';
 import { describeError, formatDate, isoDay } from './format.js';
 import { detectLocale, MESSAGES, readStoredLocale, storeLocale, type Locale } from './i18n.js';
 import type { LocalFile, Phase, ScanOutcome, ScanServices } from './types.js';
@@ -14,6 +15,10 @@ export interface AppProps {
   now?: () => Date;
   storage?: Storage | undefined;
   languages?: readonly string[];
+  /** GitHub URL from a ?repo= deep link; scanned once on load. */
+  initialRepo?: string | null;
+  /** Replaces the page's query string so a GitHub scan can be shared as a link. */
+  replaceSearch?: (search: string) => void;
 }
 
 type View =
@@ -22,7 +27,7 @@ type View =
   | { kind: 'done'; outcome: ScanOutcome }
   | { kind: 'error'; error: unknown };
 
-export function App({ services, now = () => new Date(), storage, languages }: AppProps) {
+export function App({ services, now = () => new Date(), storage, languages, initialRepo = null, replaceSearch }: AppProps) {
   const [locale, setLocale] = useState<Locale>(() => readStoredLocale(storage) ?? detectLocale(languages));
   const [view, setView] = useState<View>({ kind: 'idle' });
   const [planFor, setPlanFor] = useState<Finding | null>(null);
@@ -61,6 +66,24 @@ export function App({ services, now = () => new Date(), storage, languages }: Ap
     );
   }, []);
 
+  const scanGitHub = useCallback(
+    (url: string) =>
+      start(async onPhase => {
+        const outcome = await services.github(url, onPhase);
+        if (outcome.source.kind === 'github') replaceSearch?.(searchForRepo(outcome.source.owner, outcome.source.repo));
+        return outcome;
+      }),
+    [services, start, replaceSearch],
+  );
+
+  // A ?repo= deep link scans once on load (the ref keeps StrictMode from scanning twice).
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (initialRepo === null || deepLinked.current) return;
+    deepLinked.current = true;
+    scanGitHub(initialRepo);
+  }, [initialRepo, scanGitHub]);
+
   const busy = view.kind === 'busy';
 
   return (
@@ -73,7 +96,8 @@ export function App({ services, now = () => new Date(), storage, languages }: Ap
           <ScanForm
             m={m}
             busy={busy}
-            onGitHub={url => start(onPhase => services.github(url, onPhase))}
+            initialUrl={initialRepo ?? ''}
+            onGitHub={scanGitHub}
             onZip={(file: LocalFile) => start(onPhase => services.zip(file, onPhase))}
             onFolder={(files: LocalFile[]) => start(onPhase => services.folder(files, onPhase))}
             onDemo={() => start(() => services.demo())}

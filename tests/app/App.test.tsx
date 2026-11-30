@@ -4,6 +4,7 @@
  * Services are fakes; the demo outcome is the real pipeline at a fixed date.
  */
 
+import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/app/App.js';
@@ -244,6 +245,52 @@ describe('reading a GitHub repository', () => {
 
 });
 
+describe('?repo= deep link', () => {
+  const githubOutcome = async (): Promise<ScanOutcome> => ({
+    result: (await runDemo(clock)).result,
+    source: { kind: 'github', owner: 'Dictadoor', repo: 'obituario', commitSha: SHA, files: 90 },
+  });
+
+  it('scans the linked repository on load, once even under StrictMode, and keeps the link', async () => {
+    const github = vi.fn(async () => githubOutcome());
+    const replaceSearch = vi.fn();
+    render(
+      <StrictMode>
+        <App services={services({ github })} now={() => NOW} languages={['en']} initialRepo="https://github.com/Dictadoor/obituario" replaceSearch={replaceSearch} />
+      </StrictMode>,
+    );
+    expect(await screen.findByText(`github.com/Dictadoor/obituario at commit ${SHA.slice(0, 7)}, 90 files read`)).toBeTruthy();
+    expect(github).toHaveBeenCalledTimes(1);
+    expect(github).toHaveBeenCalledWith('https://github.com/Dictadoor/obituario', expect.any(Function));
+    expect((screen.getByLabelText('Public GitHub repository') as HTMLInputElement).value).toBe('https://github.com/Dictadoor/obituario');
+    expect(replaceSearch).toHaveBeenCalledWith('?repo=Dictadoor/obituario');
+  });
+
+  it('does not scan anything without a deep link', () => {
+    const github = vi.fn(async () => githubOutcome());
+    renderApp(services({ github }));
+    expect(github).not.toHaveBeenCalled();
+  });
+
+  it('shows the normal error for a deep link the URL parser rejects', async () => {
+    const github = vi.fn(async () => { throw new InvalidGitHubUrlError(); });
+    render(<App services={services({ github })} now={() => NOW} languages={['en']} initialRepo="javascript:alert(1)" />);
+    expect((await screen.findByRole('alert')).textContent).toContain('not a public GitHub repository URL');
+  });
+
+  it('updates the link after a scan from the form too, but not for local sources', async () => {
+    const replaceSearch = vi.fn();
+    render(<App services={services({ github: vi.fn(async () => githubOutcome()) })} now={() => NOW} languages={['en']} replaceSearch={replaceSearch} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
+    await screen.findByRole('heading', { name: 'Notices' });
+    expect(replaceSearch).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Public GitHub repository'), { target: { value: 'https://github.com/Dictadoor/obituario' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Read the omens' }));
+    await screen.findByText(/at commit/);
+    expect(replaceSearch).toHaveBeenCalledWith('?repo=Dictadoor/obituario');
+  });
+});
+
 describe('local files', () => {
   it('passes a picked ZIP to the zip service', async () => {
     const zip = vi.fn(async () => runDemo(clock));
@@ -324,6 +371,47 @@ describe('migration dialog', () => {
     const dialog = await openPlan('go 1.21', 'Go toolchain');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Copy as Markdown' }));
     expect(await within(dialog).findByText('Copy failed; select the text instead')).toBeTruthy();
+  });
+
+  it('downloads the same Markdown as a .md file named after the finding', async () => {
+    const blobs: Blob[] = [];
+    const createObjectURL = vi.fn((blob: Blob) => { blobs.push(blob); return 'blob:obituario-test'; });
+    const revokeObjectURL = vi.fn();
+    Object.defineProperty(URL, 'createObjectURL', { value: createObjectURL, configurable: true });
+    Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjectURL, configurable: true });
+    const clicked: Array<{ href: string; download: string }> = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clicked.push({ href: this.href, download: this.download });
+    });
+
+    const dialog = await openPlan('go 1.21', 'Go toolchain');
+    const plan = screen.getByRole('dialog').querySelector('.plan__body')?.textContent ?? '';
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Download Markdown' }));
+
+    expect(clicked).toEqual([{ href: 'blob:obituario-test', download: 'obituario-go-1.21.md' }]);
+    expect(blobs[0]?.type).toBe('text/markdown;charset=utf-8');
+    // jsdom's Blob has no .text(); its FileReader reads the same bytes.
+    const text = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsText(blobs[0] as Blob);
+    });
+    expect(text).toContain('### ⚰️ `go 1.21` is end-of-life');
+    expect(text).toContain('**go 1.27**');
+    expect(plan).toContain('go 1.27');
+    expect(within(dialog).getByText('Downloaded as obituario-go-1.21.md')).toBeTruthy();
+    // The link is removed again, and the object URL is released later.
+    expect(document.querySelector('a[download]')).toBeNull();
+    // Copy is still offered next to Download.
+    expect(within(dialog).getByRole('button', { name: 'Copy as Markdown' })).toBeTruthy();
+  });
+
+  it('reports a failed download', async () => {
+    Object.defineProperty(URL, 'createObjectURL', { value: () => { throw new Error('blocked'); }, configurable: true });
+    const dialog = await openPlan('go 1.21', 'Go toolchain');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Download Markdown' }));
+    expect(within(dialog).getByText('Download failed; use Copy as Markdown instead')).toBeTruthy();
   });
 
   it('closes with the Close button', async () => {

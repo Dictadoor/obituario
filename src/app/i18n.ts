@@ -117,6 +117,9 @@ const en = {
     copy: 'Copy as Markdown',
     copied: 'Copied to the clipboard',
     copyFailed: 'Copy failed; select the text instead',
+    download: 'Download Markdown',
+    downloaded: (file: string) => `Downloaded as ${file}`,
+    downloadFailed: 'Download failed; use Copy as Markdown instead',
     close: 'Close',
   },
   source: {
@@ -227,6 +230,9 @@ const es: Messages = {
     copy: 'Copiar como Markdown',
     copied: 'Copiado al portapapeles',
     copyFailed: 'No se pudo copiar; selecciona el texto',
+    download: 'Descargar Markdown',
+    downloaded: (file: string) => `Descargado como ${file}`,
+    downloadFailed: 'No se pudo descargar; usa Copiar como Markdown',
     close: 'Cerrar',
   },
   source: {

@@ -9,10 +9,12 @@ interface ScanFormProps {
   onZip: (file: LocalFile) => void;
   onFolder: (files: LocalFile[]) => void;
   onDemo: () => void;
+  /** Prefills the repository field, for example from a ?repo= deep link. */
+  initialUrl?: string;
 }
 
-export function ScanForm({ m, busy, onGitHub, onZip, onFolder, onDemo }: ScanFormProps) {
-  const [url, setUrl] = useState('');
+export function ScanForm({ m, busy, onGitHub, onZip, onFolder, onDemo, initialUrl = '' }: ScanFormProps) {
+  const [url, setUrl] = useState(initialUrl);
   const folderInput = useRef<HTMLInputElement>(null);
   const ids = { url: useId(), urlHint: useId(), zip: useId(), folder: useId(), localHint: useId(), demoHint: useId() };
 
