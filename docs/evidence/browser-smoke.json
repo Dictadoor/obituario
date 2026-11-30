@@ -2,7 +2,7 @@
   "appUrl": "https://dictadoor.github.io/obituario/",
   "repoUrl": "https://github.com/Dictadoor/obituario",
   "browser": "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  "startedAt": "2026-11-30T02:51:05.744Z",
+  "startedAt": "2026-11-30T03:16:01.999Z",
   "checks": [
     {
       "name": "page title",
@@ -62,31 +62,62 @@
     {
       "name": "ZIP with only .github/workflows/ci.yml keeps the workflow path and finds its runner",
       "ok": true,
-      "source": "ZIP archive obituario-workflow-only-7384.zip",
+      "source": "ZIP archive obituario-workflow-only-23116.zip",
       "notices": 2,
       "location": ".github/workflows/ci.yml:5"
+    },
+    {
+      "name": "ZIP with only infra/Dockerfile reports infra/Dockerfile:1",
+      "ok": true,
+      "locations": [
+        "infra/Dockerfile:1"
+      ]
+    },
+    {
+      "name": "real GitHub archive: wrapper stripped, repository paths kept",
+      "ok": true,
+      "archiveUrl": "https://github.com/Dictadoor/obituario/archive/e445536022e2147dcaeee0b5d8317bbfe839d1af.zip",
+      "status": 200,
+      "bytes": 136751,
+      "notices": 38,
+      "wrapped": [],
+      "sample": [
+        "tests/fixtures/sample-repo/package.json:5",
+        "src/core/scanners/aiModelScanner.ts:16",
+        "tests/contracts/scanner.contract.ts:289",
+        "tests/contracts/scanner.contract.ts:293"
+      ]
+    },
+    {
+      "name": "SHA deep link scans that commit, keeps /tree/<sha> in the URL, and a reload scans the same commit",
+      "ok": true,
+      "link": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario/tree/e445536022e2147dcaeee0b5d8317bbfe839d1af",
+      "first": "github.com/Dictadoor/obituario at commit e445536, 59 files read",
+      "second": "github.com/Dictadoor/obituario at commit e445536, 59 files read",
+      "urlAfterScan": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario/tree/e445536022e2147dcaeee0b5d8317bbfe839d1af",
+      "urlAfterReload": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario/tree/e445536022e2147dcaeee0b5d8317bbfe839d1af"
     },
     {
       "name": "?repo= deep link scans the repository without any click",
       "ok": true,
       "deepLink": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario",
-      "elapsedMs": 10899,
-      "source": "github.com/Dictadoor/obituario at commit 8cfe7e4, 106 files read",
+      "elapsedMs": 12385,
+      "source": "github.com/Dictadoor/obituario at commit a492e91, 106 files read",
       "field": "https://github.com/Dictadoor/obituario",
       "url": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario"
     },
     {
       "name": "GitHub scan completed in the browser",
       "ok": true,
-      "elapsedMs": 8535,
+      "elapsedMs": 9469,
       "alertText": null,
-      "sourceText": "github.com/Dictadoor/obituario at commit 8cfe7e4, 106 files read",
+      "sourceText": "github.com/Dictadoor/obituario at commit a492e91, 106 files read",
       "notices": 38
     },
     {
       "name": "line links are pinned to a commit SHA",
       "ok": true,
-      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/8cfe7e48a5e4b95757e1bacfe209f3dab591ac9d/tests/fixtures/sample-repo/package.json#L5"
+      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/a492e91fdd4f98f1891be27b084af0791fbea92f/tests/fixtures/sample-repo/package.json#L5"
     },
     {
       "name": "contacted api.github.com, raw.githubusercontent.com and endoflife.date",
@@ -129,6 +160,6 @@
     }
   ],
   "browserVersion": "158.0.8127.37",
-  "finishedAt": "2026-11-30T02:51:35.269Z",
+  "finishedAt": "2026-11-30T03:17:08.378Z",
   "passed": true
 }
