@@ -7,7 +7,7 @@ import { ScanForm } from './components/ScanForm.js';
 import { searchForRepo } from './deepLink.js';
 import { describeError, formatDate, isoDay } from './format.js';
 import { detectLocale, MESSAGES, readStoredLocale, storeLocale, type Locale } from './i18n.js';
-import type { LocalFile, Phase, ScanOutcome, ScanServices } from './types.js';
+import { AmbiguousZipRootError, type LocalFile, type Phase, type ScanOutcome, type ScanServices, type ZipRootChoice } from './types.js';
 
 export interface AppProps {
   services: ScanServices;
@@ -85,7 +85,18 @@ export function App({ services, now = () => new Date(), storage, languages, init
     scanGitHub(initialRepo);
   }, [initialRepo, scanGitHub]);
 
+  // The last uploaded ZIP, so the answer to the top-level folder question can rescan it.
+  const lastZip = useRef<LocalFile | null>(null);
+  const scanZip = useCallback(
+    (file: LocalFile, root?: ZipRootChoice) => {
+      lastZip.current = file;
+      start(onPhase => services.zip(file, onPhase, root));
+    },
+    [services, start],
+  );
+
   const busy = view.kind === 'busy';
+  const rootQuestion = view.kind === 'error' && view.error instanceof AmbiguousZipRootError ? view.error.root : null;
 
   return (
     <div className="page">
@@ -99,7 +110,7 @@ export function App({ services, now = () => new Date(), storage, languages, init
             busy={busy}
             initialUrl={initialRepo ?? ''}
             onGitHub={scanGitHub}
-            onZip={(file: LocalFile) => start(onPhase => services.zip(file, onPhase))}
+            onZip={(file: LocalFile) => scanZip(file)}
             onFolder={(files: LocalFile[]) => start(onPhase => services.folder(files, onPhase))}
             onDemo={() => start(() => services.demo())}
           />
@@ -108,7 +119,22 @@ export function App({ services, now = () => new Date(), storage, languages, init
             {view.kind === 'busy' ? m.phase[view.phase] : ''}
           </p>
 
-          {view.kind === 'error' && (
+          {rootQuestion !== null && (
+            <section className="question" aria-labelledby="zip-root-heading" tabIndex={-1} ref={errorRef}>
+              <h2 id="zip-root-heading" className="section-title">{m.zipRoot.heading}</h2>
+              <p>{m.zipRoot.question(rootQuestion)}</p>
+              <div className="question__actions">
+                <button type="button" className="button" onClick={() => lastZip.current && scanZip(lastZip.current, 'strip')}>
+                  {m.zipRoot.strip}
+                </button>
+                <button type="button" className="button" onClick={() => lastZip.current && scanZip(lastZip.current, 'keep')}>
+                  {m.zipRoot.keep}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {view.kind === 'error' && rootQuestion === null && (
             <div className="alert" role="alert" tabIndex={-1} ref={errorRef}>
               <p>{describeError(view.error, m, locale)}</p>
             </div>

@@ -48,9 +48,9 @@ export function createScanServices(deps: ScanServiceDeps = {}): ScanServices {
         onPhase,
       );
     },
-    async zip(file, onPhase) {
+    async zip(file, onPhase, root) {
       onPhase('reading');
-      const reader = await zipReader(file);
+      const reader = await zipReader(file, undefined, root);
       return scan(reader, { kind: 'zip', name: file.name }, onPhase);
     },
     async folder(files, onPhase) {

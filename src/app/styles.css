@@ -293,6 +293,25 @@ fieldset:disabled .button {
   margin: 0;
 }
 
+/* A question the reader must answer before the scan can go on. */
+.question {
+  border: 2px solid var(--ink);
+  border-left-width: 0.5rem;
+  padding: 0.75rem 1rem 1rem;
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+
+.question p {
+  margin: 0.5rem 0 1rem;
+}
+
+.question__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 /* ── Notices ──────────────────────────────────────────────── */
 
 .notices {

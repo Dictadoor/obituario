@@ -14,8 +14,11 @@
  *   - Entry names are normalised; absolute paths, drive letters and ".."
  *     segments are rejected rather than sanitised.
  *   - GitHub archives wrap everything in one "<owner>-<repo>-<sha>/" or
- *     "<repo>-<ref>/" folder, which is stripped so paths match the repository.
- *     Any other ZIP keeps its paths exactly (see wrapperRoot).
+ *     "<repo>-<ref>/" folder. It is stripped automatically only when its
+ *     name ends in the commit SHA from the ZIP comment, or when the caller
+ *     says the bytes are a GitHub archive. Any other ZIP keeps its paths
+ *     exactly; an ambiguous folder is reported by wrapper() so the caller
+ *     can ask (see classifyWrapper).
  */
 
 import { unzipSync, type UnzipFileInfo } from 'fflate';
@@ -59,15 +62,13 @@ export function gitArchiveCommit(data: Uint8Array): string | null {
 }
 
 /**
- * Returns the top-level folder to strip, or null. Only a GitHub-generated
- * archive has a wrapper: "<repo>-<ref>/" from Download ZIP or
- * "<owner>-<repo>-<sha>/" from the API (both measured). In any other ZIP the
- * top-level folder is part of the repository ("infra/Dockerfile" stays
- * "infra/Dockerfile"). Even in a GitHub archive a dot-folder (".github") or a
- * name without the hyphen GitHub always uses is never stripped.
+ * The one top-level folder every path shares, when it could be a GitHub
+ * wrapper, or null. GitHub wrappers are "<repo>-<ref>/" (Download ZIP) or
+ * "<owner>-<repo>-<sha7>/" (API zipball), both measured, so a dot-folder
+ * (".github") or a name without a hyphen is never a candidate.
  */
-export function wrapperRoot(paths: readonly string[], githubArchive: boolean): string | null {
-  if (!githubArchive || paths.length === 0) return null;
+function candidateRoot(paths: readonly string[]): string | null {
+  if (paths.length === 0) return null;
   let root: string | null = null;
   for (const path of paths) {
     const slash = path.indexOf('/');
@@ -79,27 +80,106 @@ export function wrapperRoot(paths: readonly string[], githubArchive: boolean): s
   return root !== null && !root.startsWith('.') && root.includes('-') ? root : null;
 }
 
+/** Returns the top-level folder to strip from a known GitHub archive, or null. */
+export function wrapperRoot(paths: readonly string[], githubArchive: boolean): string | null {
+  return githubArchive ? candidateRoot(paths) : null;
+}
+
+/**
+ * What the single top-level folder of a ZIP is.
+ *   - none: no candidate, or no git archive comment. Paths are kept.
+ *   - github: the folder ends in "-<hex>" and that hex starts the commit SHA in
+ *     the ZIP comment. GitHub names API zipballs "<owner>-<repo>-<sha7>" and
+ *     commit downloads "<repo>-<sha40>"; a repository folder whose name ends in
+ *     its own commit's SHA is not a realistic case.
+ *   - ambiguous: a git archive comment and a hyphenated folder, but no SHA
+ *     match. Both a GitHub branch or tag download ("obituario-main/") and a
+ *     local `git archive` of a repository whose only top-level folder is
+ *     "infra-prod/" look like this; the commit comment alone cannot tell them
+ *     apart, so the caller must choose.
+ */
+export type WrapperVerdict =
+  | { kind: 'none' }
+  | { kind: 'github'; root: string }
+  | { kind: 'ambiguous'; root: string };
+
+const SHA_SUFFIX = /-([0-9a-f]{7,40})$/;
+
+export function classifyWrapper(paths: readonly string[], commit: string | null): WrapperVerdict {
+  if (commit === null) return { kind: 'none' };
+  const root = candidateRoot(paths);
+  if (root === null) return { kind: 'none' };
+  const suffix = SHA_SUFFIX.exec(root)?.[1];
+  if (suffix !== undefined && commit.startsWith(suffix)) return { kind: 'github', root };
+  return { kind: 'ambiguous', root };
+}
+
+/**
+ * How to treat a single top-level folder.
+ *   - 'auto' (default): strip it only when classifyWrapper says 'github';
+ *     an ambiguous folder is kept. Call wrapper() first to ask the user.
+ *   - 'github': the bytes are a GitHub archive (GitHubArchiveLoader, or the
+ *     user said so); strip any candidate folder.
+ *   - 'keep': never strip; the folder is part of the repository.
+ */
+export type WrapperMode = 'auto' | 'github' | 'keep';
+
 export interface ZipReaderOptions {
-  /**
-   * 'auto' (default): strip a wrapper only when the archive is GitHub-generated
-   * (git archive commit comment). 'github': the caller knows the bytes are a
-   * GitHub zipball, as GitHubArchiveLoader does.
-   */
-  wrapper?: 'auto' | 'github';
+  wrapper?: WrapperMode;
 }
 
 export class ZipFileReader implements FileReader {
   private readonly data: Uint8Array;
   private readonly limits: ArchiveLimits;
-  private readonly githubArchive: boolean;
+  private readonly mode: WrapperMode;
+  private listing: ListedEntry[] | null = null;
 
   constructor(data: Uint8Array, limits: ArchiveLimits = { ...DEFAULT_ARCHIVE_LIMITS }, options: ZipReaderOptions = {}) {
     this.data = data;
     this.limits = limits;
-    this.githubArchive = options.wrapper === 'github' || gitArchiveCommit(data) !== null;
+    this.mode = options.wrapper ?? 'auto';
+  }
+
+  /** Classifies the top-level folder from the central directory, without inflating anything. */
+  wrapper(): WrapperVerdict {
+    return classifyWrapper(this.entries().map(entry => entry.path), gitArchiveCommit(this.data));
+  }
+
+  private rootToStrip(paths: readonly string[]): string | null {
+    if (this.mode === 'keep') return null;
+    if (this.mode === 'github') return candidateRoot(paths);
+    const verdict = classifyWrapper(paths, gitArchiveCommit(this.data));
+    return verdict.kind === 'github' ? verdict.root : null;
   }
 
   async list(): Promise<FileEntry[]> {
+    const { limits } = this;
+    const listed = this.entries();
+
+    const root = this.rootToStrip(listed.map(entry => entry.path));
+    const strip = root === null ? 0 : root.length + 1;
+    const selected = new Map<string, string>();
+    for (const entry of listed) {
+      const path = entry.path.slice(strip);
+      if (path === '' || entry.originalSize > limits.maxFileBytes) continue;
+      if (shouldExclude(path, entry.originalSize)) continue;
+      selected.set(entry.rawName, path);
+    }
+
+    // Pass 2: inflate only the selected entries.
+    const files = this.unzip(info => selected.has(info.name));
+    const result: FileEntry[] = [];
+    for (const [rawName, path] of selected) {
+      const bytes = files[rawName];
+      if (bytes === undefined) continue;
+      result.push({ path, size: bytes.length, read: async () => bytes });
+    }
+    return result.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  }
+
+  /** Pass 1, cached: validates headers and limits; nothing is inflated. */
+  private entries(): ListedEntry[] {
+    if (this.listing !== null) return this.listing;
     const { limits } = this;
     if (this.data.length > limits.maxArchiveBytes) {
       throw new ArchiveError('archive-too-large', 'The archive is larger than the allowed size.');
@@ -123,26 +203,8 @@ export class ZipFileReader implements FileReader {
       listed.push({ rawName: info.name, path, originalSize: info.originalSize });
       return false;
     });
-
-    const root = wrapperRoot(listed.map(entry => entry.path), this.githubArchive);
-    const strip = root === null ? 0 : root.length + 1;
-    const selected = new Map<string, string>();
-    for (const entry of listed) {
-      const path = entry.path.slice(strip);
-      if (path === '' || entry.originalSize > limits.maxFileBytes) continue;
-      if (shouldExclude(path, entry.originalSize)) continue;
-      selected.set(entry.rawName, path);
-    }
-
-    // Pass 2: inflate only the selected entries.
-    const files = this.unzip(info => selected.has(info.name));
-    const result: FileEntry[] = [];
-    for (const [rawName, path] of selected) {
-      const bytes = files[rawName];
-      if (bytes === undefined) continue;
-      result.push({ path, size: bytes.length, read: async () => bytes });
-    }
-    return result.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+    this.listing = listed;
+    return listed;
   }
 
   private unzip(filter: (info: UnzipFileInfo) => boolean): Record<string, Uint8Array> {

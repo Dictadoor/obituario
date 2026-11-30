@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/app/App.js';
 import { runDemo } from '../../src/app/demo/demoRepo.js';
 import { repoFromSearch } from '../../src/app/deepLink.js';
-import type { LocalFile, Phase, ScanOutcome, ScanServices } from '../../src/app/types.js';
+import { AmbiguousZipRootError, type LocalFile, type Phase, type ScanOutcome, type ScanServices, type ZipRootChoice } from '../../src/app/types.js';
 import { ArchiveError } from '../../src/core/archiveLimits.js';
 import { InvalidGitHubUrlError } from '../../src/core/githubUrl.js';
 
@@ -341,6 +341,41 @@ describe('local files', () => {
     fireEvent.change(screen.getByLabelText('ZIP archive'), { target: { files: [file] } });
     await screen.findByRole('heading', { name: 'Notices' });
     expect((zip.mock.calls[0] as unknown as [LocalFile])[0].name).toBe('repo.zip');
+  });
+
+  it.each([
+    ['Part of my repository: keep it', 'keep'],
+    ['GitHub download folder: remove it', 'strip'],
+  ] as const)('asks about an ambiguous top-level folder and rescans the same ZIP with "%s"', async (answer, choice) => {
+    const zip = vi.fn(async (_file: LocalFile, _onPhase: (p: Phase) => void, root?: ZipRootChoice) => {
+      if (root === undefined) throw new AmbiguousZipRootError('infra-prod');
+      return runDemo(clock);
+    });
+    renderApp(services({ zip }));
+    const file = new File(['PK'], 'infra.zip', { type: 'application/zip' });
+    fireEvent.change(screen.getByLabelText('ZIP archive'), { target: { files: [file] } });
+
+    const question = await screen.findByRole('region', { name: 'Is this folder part of your repository?' });
+    expect(question.textContent).toContain('“infra-prod/”');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(question));
+
+    fireEvent.click(within(question).getByRole('button', { name: answer }));
+    await screen.findByRole('heading', { name: 'Notices' });
+    expect(zip).toHaveBeenCalledTimes(2);
+    const second = zip.mock.calls[1] as unknown as [LocalFile, unknown, ZipRootChoice];
+    expect(second[0].name).toBe('infra.zip');
+    expect(second[2]).toBe(choice);
+    expect(screen.queryByRole('region', { name: 'Is this folder part of your repository?' })).toBeNull();
+  });
+
+  it('asks the folder question in Spanish too', async () => {
+    const zip = vi.fn(async () => { throw new AmbiguousZipRootError('infra-prod'); });
+    renderApp(services({ zip }), ['es']);
+    fireEvent.change(screen.getByLabelText('Archivo ZIP'), { target: { files: [new File(['PK'], 'a.zip')] } });
+    const question = await screen.findByRole('region', { name: '¿Esta carpeta es parte de tu repositorio?' });
+    expect(within(question).getByRole('button', { name: 'Parte de mi repositorio: conservarla' })).toBeTruthy();
+    expect(question.textContent).toContain('«infra-prod/»');
   });
 
   it('passes every picked folder file to the folder service', async () => {

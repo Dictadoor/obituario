@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { gitArchiveCommit, wrapperRoot, ZipFileReader } from '../../src/adapters/ZipFileReader.js';
+import { classifyWrapper, gitArchiveCommit, wrapperRoot, ZipFileReader } from '../../src/adapters/ZipFileReader.js';
 import { scanRepo } from '../../src/core/orchestrator.js';
 import { ArchiveError, DEFAULT_ARCHIVE_LIMITS, type ArchiveErrorCode } from '../../src/core/archiveLimits.js';
 import { FIXTURE_COMMIT, makeZip, makeZipball, withComment } from '../helpers/zip.js';
@@ -63,9 +63,12 @@ describe('ZipFileReader – listing', () => {
     expect(paths).toEqual(['root/b.txt', 'root/src/a.txt']);
   });
 
+  // CHANGED (QA audit, finding 4): a "repo-main" folder with a commit comment is
+  // ambiguous (it may be a local git archive's real folder), so this test now
+  // states that the archive is from GitHub. Normalisation is still what is tested.
   it('applies the same normalisation inside a GitHub archive, then strips its wrapper', async () => {
     const zip = withComment(makeZip({ 'repo-main\\src\\a.txt': '1', './repo-main/b.txt': '2' }), FIXTURE_COMMIT);
-    const paths = (await new ZipFileReader(zip).list()).map(f => f.path);
+    const paths = (await new ZipFileReader(zip, undefined, { wrapper: 'github' }).list()).map(f => f.path);
     expect(paths).toEqual(['b.txt', 'src/a.txt']);
   });
 
@@ -97,11 +100,15 @@ describe('ZipFileReader – dot-folder roots are repository paths, not wrappers 
     expect(files.map(f => f.path)).toEqual(['.github/workflows/ci.yml']);
   });
 
-  // CHANGED (audit fix): GitHub's Download ZIP is recognised by its git archive
-  // commit comment (measured), not by folder shape; this fixture now carries one.
-  it('still strips a "Download ZIP" style repo-branch wrapper', async () => {
+  // CHANGED (QA audit, finding 4): a branch download ("obituario-main/") looks
+  // exactly like a local git archive of a repository whose only folder is
+  // "obituario-main/". It used to be stripped automatically; it is now reported
+  // as ambiguous, kept by default, and stripped when the user says it is GitHub's.
+  it('reports a "Download ZIP" style repo-branch wrapper as ambiguous and strips it on request', async () => {
     const zip = makeZipball({ '.nvmrc': '18\n', '.github/workflows/ci.yml': ci }, 'obituario-main');
-    const files = await new ZipFileReader(zip).list();
+    expect(new ZipFileReader(zip).wrapper()).toEqual({ kind: 'ambiguous', root: 'obituario-main' });
+    expect((await new ZipFileReader(zip).list()).map(f => f.path)).toEqual(['obituario-main/.github/workflows/ci.yml', 'obituario-main/.nvmrc']);
+    const files = await new ZipFileReader(zip, undefined, { wrapper: 'github' }).list();
     expect(files.map(f => f.path)).toEqual(['.github/workflows/ci.yml', '.nvmrc']);
   });
 
@@ -140,8 +147,11 @@ describe('ZipFileReader – top-level folders that belong to the repository (aud
     ]);
   });
 
+  // CHANGED (QA audit, finding 4): the wrapper's short SHA must now match the
+  // commit in the ZIP comment, as it does in a real API zipball. The fixture
+  // comment is FIXTURE_COMMIT, so the wrapper uses its first 7 characters.
   it('strips a GitHub archive wrapper and keeps the folders inside it', async () => {
-    const zip = makeZipball({ 'infra/Dockerfile': 'FROM node:18-alpine\n', '.github/workflows/ci.yml': ci }, 'Dictadoor-obituario-e445536');
+    const zip = makeZipball({ 'infra/Dockerfile': 'FROM node:18-alpine\n', '.github/workflows/ci.yml': ci }, `Dictadoor-obituario-${FIXTURE_COMMIT.slice(0, 7)}`);
     expect(await located(zip)).toEqual([
       'actions/checkout 3 @ .github/workflows/ci.yml:7',
       'nodejs 18 @ infra/Dockerfile:1',
@@ -156,6 +166,59 @@ describe('ZipFileReader – top-level folders that belong to the repository (aud
   it('does not treat a non-commit comment as a GitHub archive', async () => {
     const zip = withComment(makeZip({ 'repo-main/Dockerfile': 'FROM node:18\n' }), 'made with my zip tool');
     expect(await located(zip)).toEqual(['nodejs 18 @ repo-main/Dockerfile:1']);
+  });
+});
+
+describe('ZipFileReader – local git archive with one hyphenated folder (QA audit, finding 4)', () => {
+  const http = { get: async () => ({ ok: false, status: 404, json: async () => null }) };
+  const clock = { now: () => new Date('2026-11-29T00:00:00Z') };
+  // What `git archive --format=zip HEAD` writes for a repository whose only
+  // top-level folder is infra-prod/: no prefix, the commit SHA as the comment.
+  const localArchive = () => withComment(makeZip({ 'infra-prod/Dockerfile': 'FROM node:18-alpine\n' }), FIXTURE_COMMIT);
+  const located = async (reader: ZipFileReader) =>
+    (await scanRepo({ fileReader: reader, httpClient: http, clock })).findings.map(f => `${f.artifact.product} ${f.artifact.cycle} @ ${f.artifact.locations[0]?.file}:${f.artifact.locations[0]?.line}`);
+
+  it('keeps infra-prod/Dockerfile by default', async () => {
+    expect(await located(new ZipFileReader(localArchive()))).toEqual(['nodejs 18 @ infra-prod/Dockerfile:1']);
+  });
+
+  it('reports the folder as ambiguous so the caller can ask', () => {
+    expect(new ZipFileReader(localArchive()).wrapper()).toEqual({ kind: 'ambiguous', root: 'infra-prod' });
+  });
+
+  it('keeps it when the user says the folder is part of the repository', async () => {
+    expect(await located(new ZipFileReader(localArchive(), undefined, { wrapper: 'keep' }))).toEqual(['nodejs 18 @ infra-prod/Dockerfile:1']);
+  });
+
+  it('strips it only when the user says it is a GitHub download folder', async () => {
+    expect(await located(new ZipFileReader(localArchive(), undefined, { wrapper: 'github' }))).toEqual(['nodejs 18 @ Dockerfile:1']);
+  });
+
+  it('keeps even a SHA-suffixed GitHub wrapper when the user chose keep', async () => {
+    const zip = makeZipball({ 'Dockerfile': 'FROM node:18\n' });
+    expect((await new ZipFileReader(zip, undefined, { wrapper: 'keep' }).list()).map(f => f.path)).toEqual(['octo-hello-abc1234/Dockerfile']);
+  });
+});
+
+describe('classifyWrapper', () => {
+  const sha = 'e445536022e2147dcaeee0b5d8317bbfe839d1af';
+  it.each([
+    // GitHub API zipball: "<owner>-<repo>-<sha7>"
+    [['Dictadoor-obituario-e445536/a.txt'], sha, { kind: 'github', root: 'Dictadoor-obituario-e445536' }],
+    // GitHub commit download: "<repo>-<sha40>"
+    [[`obituario-${sha}/a.txt`], sha, { kind: 'github', root: `obituario-${sha}` }],
+    // Branch download, or a local folder: cannot tell
+    [['obituario-main/a.txt'], sha, { kind: 'ambiguous', root: 'obituario-main' }],
+    [['infra-prod/Dockerfile'], sha, { kind: 'ambiguous', root: 'infra-prod' }],
+    // A hex suffix that is not this commit
+    [['Dictadoor-obituario-abc1234/a.txt'], sha, { kind: 'ambiguous', root: 'Dictadoor-obituario-abc1234' }],
+    // No commit comment, no hyphen, dot-folder, several roots
+    [['infra-prod/Dockerfile'], null, { kind: 'none' }],
+    [['infra/Dockerfile'], sha, { kind: 'none' }],
+    [['.github/workflows/ci.yml'], sha, { kind: 'none' }],
+    [['a-b/x', 'c-d/y'], sha, { kind: 'none' }],
+  ])('classifyWrapper(%j, %s) = %j', (paths, commit, expected) => {
+    expect(classifyWrapper(paths, commit)).toEqual(expected);
   });
 });
 

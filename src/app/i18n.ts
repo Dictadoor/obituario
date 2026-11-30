@@ -122,6 +122,13 @@ const en = {
     downloadFailed: 'Download failed; use Copy as Markdown instead',
     close: 'Close',
   },
+  zipRoot: {
+    heading: 'Is this folder part of your repository?',
+    question: (root: string) =>
+      `Every file in this ZIP is inside one folder, “${root}/”. GitHub’s Download ZIP adds a folder like this, but it can also be a real folder of your repository. Choose how to read the paths.`,
+    strip: 'GitHub download folder: remove it',
+    keep: 'Part of my repository: keep it',
+  },
   source: {
     github: (repo: string, sha: string, files: number) =>
       `github.com/${repo} at commit ${sha}, ${enPlural(files, 'file', 'files')} read`,
@@ -234,6 +241,13 @@ const es: Messages = {
     downloaded: (file: string) => `Descargado como ${file}`,
     downloadFailed: 'No se pudo descargar; usa Copiar como Markdown',
     close: 'Cerrar',
+  },
+  zipRoot: {
+    heading: '¿Esta carpeta es parte de tu repositorio?',
+    question: (root: string) =>
+      `Todos los archivos de este ZIP están dentro de una carpeta, «${root}/». La descarga ZIP de GitHub añade una carpeta así, pero también puede ser una carpeta real de tu repositorio. Elige cómo leer las rutas.`,
+    strip: 'Carpeta de descarga de GitHub: quitarla',
+    keep: 'Parte de mi repositorio: conservarla',
   },
   source: {
     github: (repo: string, sha: string, files: number) =>

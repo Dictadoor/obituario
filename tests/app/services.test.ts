@@ -6,12 +6,12 @@
 import { describe, expect, it } from 'vitest';
 import { folderReader, zipReader } from '../../src/app/browserReaders.js';
 import { createScanServices } from '../../src/app/scanService.js';
-import type { LocalFile, Phase } from '../../src/app/types.js';
+import { AmbiguousZipRootError, type LocalFile, type Phase } from '../../src/app/types.js';
 import type { FetchLike } from '../../src/adapters/githubHttp.js';
 import { ArchiveError, DEFAULT_ARCHIVE_LIMITS } from '../../src/core/archiveLimits.js';
 import { InvalidGitHubUrlError } from '../../src/core/githubUrl.js';
 import type { HttpClient } from '../../src/core/ports.js';
-import { makeZip, makeZipball } from '../helpers/zip.js';
+import { FIXTURE_COMMIT, makeZip, makeZipball, withComment } from '../helpers/zip.js';
 
 const enc = new TextEncoder();
 const decoder = new TextDecoder();
@@ -59,6 +59,36 @@ describe('zipReader', () => {
     const [file] = await reader.list();
     expect(file?.path).toBe('.nvmrc');
     expect(decoder.decode(await file?.read())).toBe('20\n');
+  });
+
+  // QA audit, finding 4: a local `git archive` of a repository whose only folder
+  // is infra-prod/ carries a commit comment, like a GitHub branch download.
+  const localGitArchive = () => withComment(makeZip({ 'infra-prod/Dockerfile': 'FROM node:18-alpine\n' }), FIXTURE_COMMIT);
+
+  it('asks about an ambiguous top-level folder instead of guessing', async () => {
+    const error = await zipReader(zipFile('infra.zip', localGitArchive())).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AmbiguousZipRootError);
+    expect((error as AmbiguousZipRootError).root).toBe('infra-prod');
+  });
+
+  it('keeps infra-prod/Dockerfile when the user says it is part of the repository', async () => {
+    const reader = await zipReader(zipFile('infra.zip', localGitArchive()), undefined, 'keep');
+    expect((await reader.list()).map(f => f.path)).toEqual(['infra-prod/Dockerfile']);
+  });
+
+  it('strips the folder when the user says it is GitHub’s download folder', async () => {
+    const zip = makeZipball({ '.nvmrc': '20\n' }, 'obituario-main');
+    const reader = await zipReader(zipFile('obituario-main.zip', zip), undefined, 'strip');
+    expect((await reader.list()).map(f => f.path)).toEqual(['.nvmrc']);
+  });
+
+  it('passes the choice through the zip service and scans with it', async () => {
+    const http: HttpClient = { get: async () => ({ ok: false, status: 404, json: async () => null }) };
+    const svc = createScanServices({ http, clock: { now: () => new Date('2026-11-30T00:00:00Z') } });
+    const file = zipFile('infra.zip', localGitArchive());
+    await expect(svc.zip(file, () => {})).rejects.toBeInstanceOf(AmbiguousZipRootError);
+    const kept = await svc.zip(file, () => {}, 'keep');
+    expect(kept.result.findings.map(f => `${f.artifact.locations[0]?.file}:${f.artifact.locations[0]?.line}`)).toEqual(['infra-prod/Dockerfile:1']);
   });
 
   it('refuses an oversize archive without reading it', async () => {

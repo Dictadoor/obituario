@@ -27,9 +27,25 @@ export interface LocalFile {
   arrayBuffer(): Promise<ArrayBuffer>;
 }
 
+/**
+ * The user's answer for a ZIP whose files share one top-level folder that may
+ * be GitHub's download wrapper: 'strip' it, or 'keep' it as a repository folder.
+ */
+export type ZipRootChoice = 'strip' | 'keep';
+
+/** Thrown by `zip()` without a choice when the top-level folder is ambiguous; the UI asks and retries. */
+export class AmbiguousZipRootError extends Error {
+  readonly root: string;
+  constructor(root: string) {
+    super('The ZIP has one top-level folder that may be a GitHub download wrapper.');
+    this.name = 'AmbiguousZipRootError';
+    this.root = root;
+  }
+}
+
 export interface ScanServices {
   github(url: string, onPhase: (phase: Phase) => void): Promise<ScanOutcome>;
-  zip(file: LocalFile, onPhase: (phase: Phase) => void): Promise<ScanOutcome>;
+  zip(file: LocalFile, onPhase: (phase: Phase) => void, root?: ZipRootChoice): Promise<ScanOutcome>;
   folder(files: readonly LocalFile[], onPhase: (phase: Phase) => void): Promise<ScanOutcome>;
   demo(): Promise<ScanOutcome>;
 }
