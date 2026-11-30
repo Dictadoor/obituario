@@ -92,6 +92,16 @@ describe('structure and accessibility basics', () => {
     expect(screen.getByRole('status').getAttribute('aria-live')).toBe('polite');
   });
 
+  it('puts each hidden file input right before its own label, so focus shows on the right label', () => {
+    renderApp();
+    for (const name of ['ZIP archive', 'Folder']) {
+      const input = screen.getByLabelText(name);
+      const next = input.nextElementSibling as HTMLLabelElement | null;
+      expect(next?.tagName, name).toBe('LABEL');
+      expect(next?.htmlFor, name).toBe(input.id);
+    }
+  });
+
   it('disables submitting an empty URL', () => {
     renderApp();
     expect((screen.getByRole('button', { name: 'Read the omens' }) as HTMLButtonElement).disabled).toBe(true);

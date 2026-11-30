@@ -71,7 +71,9 @@ export function ScanForm({ m, busy, onGitHub, onZip, onFolder, onDemo, initialUr
       <fieldset className="intake__local" disabled={busy}>
         <legend className="field-label">{m.form.localHeading}</legend>
         <div className="intake__row intake__row--files">
-          <label htmlFor={ids.zip} className="button button--file">{m.form.zipLabel}</label>
+          {/* Each hidden input comes right before its visible label, so the CSS
+              rule ".visually-hidden-file:focus-visible + .button" draws the focus
+              ring on that input's own label. */}
           <input
             id={ids.zip}
             className="visually-hidden-file"
@@ -80,7 +82,7 @@ export function ScanForm({ m, busy, onGitHub, onZip, onFolder, onDemo, initialUr
             aria-describedby={ids.localHint}
             onChange={pickZip}
           />
-          <label htmlFor={ids.folder} className="button button--file">{m.form.folderLabel}</label>
+          <label htmlFor={ids.zip} className="button button--file">{m.form.zipLabel}</label>
           <input
             id={ids.folder}
             ref={folderInput}
@@ -90,6 +92,7 @@ export function ScanForm({ m, busy, onGitHub, onZip, onFolder, onDemo, initialUr
             aria-describedby={ids.localHint}
             onChange={pickFolder}
           />
+          <label htmlFor={ids.folder} className="button button--file">{m.form.folderLabel}</label>
         </div>
         <p id={ids.localHint} className="hint">{m.form.localHint}</p>
       </fieldset>
