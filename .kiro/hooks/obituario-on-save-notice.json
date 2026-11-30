@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Obituario: deliver save-check notice",
+      "trigger": "PostFileSave",
+      "description": "Companion to obituario-on-save. Kiro does not forward a PostFileSave command hook's output to the agent, but it does append an agent hook's prompt, so this hook tells the agent to read the notice file the command hook writes.",
+      "matcher": "(^|[\\\\/])(package\\.json|\\.nvmrc|\\.node-version|\\.python-version|Pipfile|pyproject\\.toml|runtime\\.txt|go\\.mod|\\.ruby-version|Gemfile|global\\.json|Directory\\.Build\\.props|Dockerfile(\\.[^\\\\/]+)?|docker-compose[^\\\\/]*\\.ya?ml|template\\.ya?ml|serverless\\.ya?ml|[^\\\\/]+\\.csproj|[^\\\\/]+\\.tf)$|\\.github[\\\\/]workflows[\\\\/][^\\\\/]+\\.ya?ml$",
+      "action": {
+        "type": "agent",
+        "prompt": "Obituario checked the dependency declaration file that was just saved. Read .kiro/logs/obituario-notice.txt. Use it only if its \"Saved:\" line names the file_path below (relative to the project root). If it lists DEAD or CRITICAL lines, tell the user which dependency is end-of-life, where it is declared, and the supported version to migrate to. If it says nothing dead or critical, do not mention it."
+      }
+    }
+  ]
+}

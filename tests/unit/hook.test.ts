@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { RECORDED_ON, recordedHttpClient } from '../../src/app/demo/recordedLifecycle.js';
-import { HOOK_NOTICE, HOOK_OK, MAX_HOOK_INPUT_BYTES, readStream, runHook, type HookDeps, type HookFs } from '../../src/cli/hook.js';
+import { HOOK_NOTICE, HOOK_OK, MAX_HOOK_INPUT_BYTES, parseHookArgs, readStream, runHook, type HookDeps, type HookFs } from '../../src/cli/hook.js';
 import { EXIT_ERROR, runCli } from '../../src/cli/run.js';
 
 const SAMPLE_REPO = fileURLToPath(new URL('../fixtures/sample-repo', import.meta.url));
@@ -28,19 +28,77 @@ function hook(event: unknown, extra: Partial<HookDeps> = {}) {
 }
 
 /** A real-disk filesystem that also records log writes. */
-function recordingFs(overrides: Partial<HookFs> = {}): HookFs & { logs: string[]; dirs: string[] } {
+function recordingFs(overrides: Partial<HookFs> = {}): HookFs & { logs: string[]; dirs: string[]; written: Array<[string, string]> } {
   const logs: string[] = [];
   const dirs: string[] = [];
+  const written: Array<[string, string]> = [];
   return {
     logs,
     dirs,
+    written,
     stat: async path => (await import('node:fs/promises')).stat(path),
     readFile: async path => new Uint8Array(await (await import('node:fs/promises')).readFile(path)),
     appendFile: async (_path, text) => void logs.push(text),
+    writeFile: async (path, text) => void written.push([path, text]),
     mkdir: async path => void dirs.push(path),
     ...overrides,
   };
 }
+
+describe('hook options for Kiro delivery', () => {
+  const run = (args: string[], event: unknown, fs?: HookFs) => {
+    const err: string[] = [];
+    const out: string[] = [];
+    return runHook(args, {
+      stdin: async () => JSON.stringify(event),
+      cwd: SAMPLE_REPO,
+      http: recordedHttpClient(),
+      clock,
+      err: t => void err.push(t),
+      out: t => void out.push(t),
+      ...(fs === undefined ? {} : { fs }),
+    }).then(code => ({ code, err: err.join(''), out: out.join('') }));
+  };
+
+  it('parses every flag and rejects anything else', () => {
+    expect(parseHookArgs([])).toEqual({ noticeExit: 1, stream: 'stderr' });
+    expect(parseHookArgs(['--log', 'a.jsonl', '--notice-file', 'n.txt', '--notice-exit', '0', '--stream', 'both'])).toEqual({
+      logPath: 'a.jsonl', noticeFile: 'n.txt', noticeExit: 0, stream: 'both',
+    });
+    for (const bad of [['--notice-exit', '3'], ['--stream', 'file'], ['--log'], ['--log', '--stream'], ['--other', 'x']]) {
+      expect(parseHookArgs(bad), bad.join(' ')).toBeNull();
+    }
+  });
+
+  it('chooses the exit code and the stream for the notice', async () => {
+    const stdout = await run(['--notice-exit', '0', '--stream', 'stdout'], { file_path: '.nvmrc' });
+    expect(stdout).toMatchObject({ code: 0, err: '' });
+    expect(stdout.out).toContain('DEAD nodejs 18');
+    const both = await run(['--notice-exit', '2', '--stream', 'both'], { file_path: '.nvmrc' });
+    expect(both.code).toBe(2);
+    expect(both.err).toBe(both.out);
+  });
+
+  it('overwrites the notice file with the latest result for every outcome', async () => {
+    const fs = recordingFs();
+    await run(['--notice-file', '.kiro/logs/notice.txt'], { file_path: '.nvmrc' }, fs);
+    await run(['--notice-file', '.kiro/logs/notice.txt'], { file_path: '.python-version' }, fs);
+    await run(['--notice-file', '.kiro/logs/notice.txt'], { file_path: 'vendor/legacy/go.mod' }, fs);
+    await run(['--notice-file', '.kiro/logs/notice.txt'], { file_path: 'missing/go.mod' }, fs);
+    expect(fs.written.map(([path]) => path)).toEqual(Array(4).fill(join(SAMPLE_REPO, '.kiro', 'logs', 'notice.txt')));
+    const [dead, clean, skipped, failed] = fs.written.map(([, text]) => text);
+    expect(dead).toMatch(/^Saved: \.nvmrc\nChecked: 2026-11-29T12:00:00\.000Z\nObituario: \.nvmrc declares 1 dead or critical dependency\.\nDEAD nodejs 18/);
+    expect(clean).toContain('Saved: .python-version\n');
+    expect(clean).toContain('Nothing dead or critical (1 declarations checked).');
+    expect(skipped).toContain('Not a declaration file');
+    expect(failed).toContain('could not check this file');
+  });
+
+  it('survives a notice file that cannot be written', async () => {
+    const fs = recordingFs({ writeFile: async () => { throw new Error('read-only'); } });
+    expect((await run(['--notice-file', 'n.txt'], { file_path: '.nvmrc' }, fs)).code).toBe(1);
+  });
+});
 
 describe('obituario hook', () => {
   it('flags a saved file that declares a dead runtime, with exit 1 and compact context', async () => {
@@ -92,7 +150,8 @@ describe('obituario hook', () => {
     await hook({}, { fs });
     expect(fs.dirs[0]).toBe(join(SAMPLE_REPO, '.kiro', 'logs'));
     expect(fs.logs.map(l => JSON.parse(l) as Record<string, unknown>)).toEqual([
-      { at: '2026-11-29T12:00:00.000Z', file: '.nvmrc', outcome: 'notice', declarations: 1, dead: 1, critical: 0 },
+      // Notice entries also record the exit code and stream used (added to diagnose Kiro delivery).
+      { at: '2026-11-29T12:00:00.000Z', file: '.nvmrc', outcome: 'notice', declarations: 1, dead: 1, critical: 0, exit: 1, stream: 'stderr' },
       { at: '2026-11-29T12:00:00.000Z', file: '.python-version', outcome: 'clean', declarations: 1, dead: 0, critical: 0 },
       { at: '2026-11-29T12:00:00.000Z', file: null, outcome: 'no-file' },
     ]);

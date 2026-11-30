@@ -22,7 +22,7 @@ import { scanRepo } from '../core/orchestrator.js';
 import type { Clock, HttpClient } from '../core/ports.js';
 import { hasDeathNotices } from '../core/report.js';
 import { renderText } from '../core/textReport.js';
-import { runHook, type HookDeps } from './hook.js';
+import { parseHookArgs, runHook, type HookDeps } from './hook.js';
 
 export { renderText } from '../core/textReport.js';
 
@@ -31,7 +31,7 @@ export const EXIT_DEATH_NOTICES = 1;
 export const EXIT_ERROR = 2;
 
 export const USAGE = `Usage: obituario scan <directory | archive.zip | https://github.com/owner/repo> [--json]
-       obituario hook [--log <file>]
+       obituario hook [--log <file>] [--notice-exit 0|1|2] [--stream stderr|stdout|both]
 
 Reads runtime, base image, CI, Lambda and AI model declarations and reports their
 end-of-life status from endoflife.date and official provider calendars.
@@ -80,13 +80,17 @@ export async function runCli(argv: readonly string[], deps: CliDeps = {}): Promi
   const io = deps.io ?? STDIO;
 
   if (argv[0] === 'hook') {
-    const logIndex = argv.indexOf('--log');
-    const valid = argv.length === 1 || (argv.length === 3 && logIndex === 1 && argv[2] !== undefined && !argv[2].startsWith('-'));
-    if (!valid) {
+    if (parseHookArgs(argv.slice(1)) === null) {
       io.err(USAGE);
       return EXIT_ERROR;
     }
-    return runHook(argv.slice(1), { err: io.err, ...(deps.http ? { http: deps.http } : {}), ...(deps.clock ? { clock: deps.clock } : {}), ...deps.hook });
+    return runHook(argv.slice(1), {
+      err: io.err,
+      out: io.out,
+      ...(deps.http ? { http: deps.http } : {}),
+      ...(deps.clock ? { clock: deps.clock } : {}),
+      ...deps.hook,
+    });
   }
 
   const args = argv.filter(arg => arg !== '--json');
