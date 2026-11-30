@@ -31,8 +31,14 @@ interface ListedEntry {
   originalSize: number;
 }
 
-/** Returns the single top-level folder shared by every file, or null. */
-function commonRoot(paths: string[]): string | null {
+/**
+ * Returns the single top-level folder shared by every file when it is a
+ * wrapper to strip, or null. GitHub wrappers ("owner-repo-sha/", "repo-main/")
+ * never start with a dot, while dot folders such as ".github" are meaningful
+ * repository paths (the Actions scanner needs ".github/workflows/"), so a
+ * dot-folder root is never treated as a wrapper.
+ */
+export function wrapperRoot(paths: readonly string[]): string | null {
   if (paths.length === 0) return null;
   let root: string | null = null;
   for (const path of paths) {
@@ -42,7 +48,7 @@ function commonRoot(paths: string[]): string | null {
     if (root === null) root = first;
     else if (root !== first) return null;
   }
-  return root;
+  return root !== null && root.startsWith('.') ? null : root;
 }
 
 export class ZipFileReader implements FileReader {
@@ -79,7 +85,7 @@ export class ZipFileReader implements FileReader {
       return false;
     });
 
-    const root = commonRoot(listed.map(entry => entry.path));
+    const root = wrapperRoot(listed.map(entry => entry.path));
     const strip = root === null ? 0 : root.length + 1;
     const selected = new Map<string, string>();
     for (const entry of listed) {

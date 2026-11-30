@@ -4,7 +4,8 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { ZipFileReader } from '../../src/adapters/ZipFileReader.js';
+import { wrapperRoot, ZipFileReader } from '../../src/adapters/ZipFileReader.js';
+import { scanRepo } from '../../src/core/orchestrator.js';
 import { ArchiveError, DEFAULT_ARCHIVE_LIMITS, type ArchiveErrorCode } from '../../src/core/archiveLimits.js';
 import { makeZip, makeZipball } from '../helpers/zip.js';
 
@@ -61,6 +62,45 @@ describe('ZipFileReader – listing', () => {
 
   it('returns an empty list for an empty archive', async () => {
     expect(await new ZipFileReader(makeZip({})).list()).toEqual([]);
+  });
+});
+
+describe('ZipFileReader – dot-folder roots are repository paths, not wrappers (regression)', () => {
+  const ci = 'name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-22.04\n    steps:\n      - uses: actions/checkout@v3\n';
+
+  it('keeps .github/workflows/ci.yml when it is the only file in the archive', async () => {
+    const files = await new ZipFileReader(makeZip({ '.github/workflows/ci.yml': ci })).list();
+    expect(files.map(f => f.path)).toEqual(['.github/workflows/ci.yml']);
+  });
+
+  it('finds the workflow declarations end to end (previously zero findings)', async () => {
+    const reader = new ZipFileReader(makeZip({ '.github/workflows/ci.yml': ci }));
+    const http = { get: async () => ({ ok: false, status: 404, json: async () => null }) };
+    const result = await scanRepo({ fileReader: reader, httpClient: http, clock: { now: () => new Date('2026-11-29T00:00:00Z') } });
+    expect(result.findings.map(f => `${f.artifact.product} ${f.artifact.cycle} @ ${f.artifact.locations[0]?.file}:${f.artifact.locations[0]?.line}`).sort()).toEqual([
+      'actions/checkout 3 @ .github/workflows/ci.yml:7',
+      'ubuntu 22.04 @ .github/workflows/ci.yml:5',
+    ]);
+  });
+
+  it('still strips a GitHub zipball wrapper around .github', async () => {
+    const files = await new ZipFileReader(makeZipball({ '.github/workflows/ci.yml': ci })).list();
+    expect(files.map(f => f.path)).toEqual(['.github/workflows/ci.yml']);
+  });
+
+  it('still strips a "Download ZIP" style repo-branch wrapper', async () => {
+    const files = await new ZipFileReader(makeZip({ 'obituario-main/.nvmrc': '18\n', 'obituario-main/.github/workflows/ci.yml': ci })).list();
+    expect(files.map(f => f.path)).toEqual(['.github/workflows/ci.yml', '.nvmrc']);
+  });
+
+  it.each([
+    [['.github/workflows/ci.yml', '.github/dependabot.yml'], null],
+    [['.circleci/config.yml'], null],
+    [['repo-main/a.txt', 'repo-main/b/c.txt'], 'repo-main'],
+    [['a.txt', 'repo-main/b.txt'], null],
+    [[], null],
+  ])('wrapperRoot(%j) = %j', (paths, expected) => {
+    expect(wrapperRoot(paths)).toBe(expected);
   });
 });
 
