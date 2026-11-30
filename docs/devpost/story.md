@@ -22,7 +22,7 @@ Each notice gives:
 - the source of the date;
 - a migration plan written as EARS requirements, naming a version that is still supported. For Node.js 18 that is Node.js 26, never the last patch of 18.
 
-You can scan a public GitHub URL, a branch, tag or commit, a ZIP or a folder (read in the browser, never uploaded), or an offline demo edition. Links to a scan can be shared and reloaded; they keep the exact commit. Plans can be copied or downloaded as Markdown. The broadsheet is in English and Spanish.
+You can scan a public GitHub URL, a branch, tag or commit, a ZIP or a folder (read in the browser, never uploaded), or an offline demo edition. Every scan can be shared as a link. A link with an explicit commit SHA (`?repo=owner/repo/tree/<sha>`) keeps that exact commit, so reloading or sharing it scans the same code. A link to a repository or branch reads its latest commit each time it is opened, and the page shows which commit that was. Plans can be copied or downloaded as Markdown. The broadsheet is in English and Spanish.
 
 Dates come only from endoflife.date and the AI providers' own deprecation pages. When there is no data, the notice says Unknown. Nothing is guessed.
 
@@ -54,7 +54,7 @@ The repository includes the recorded evidence for each of these in `docs/evidenc
 ## Accomplishments we're proud of
 
 - **Evidence for every claim.** Every date on screen comes from a cited source, and every unknown is labelled as unknown.
-- **Tests and checks.** 626 automated tests (93.9 % line coverage), plus real-browser checks of the deployed site: demo, live GitHub scan, a reloaded commit link, ZIP uploads, and plan copy and download.
+- **Tests and checks.** 626 automated tests (93.9 % line coverage), plus real-browser checks of the deployed site: demo, live GitHub scan, an explicit `/tree/<sha>` link that scans the same commit after a reload, ZIP uploads, and plan copy and download.
 - **Kiro integration that actually runs.** A hook and an MCP server, each verified with recorded evidence.
 
 ## What we learned
