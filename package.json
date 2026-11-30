@@ -5,13 +5,16 @@
   "private": true,
   "type": "module",
   "bin": {
-    "obituario": "dist-cli/cli/obituario.js"
+    "obituario": "dist-cli/cli/obituario.js",
+    "obituario-mcp": "dist-cli/mcp/server.js"
   },
   "scripts": {
     "dev": "vite",
     "build": "tsc -p tsconfig.json && vite build && npm run build:cli",
     "build:cli": "tsc -p tsconfig.cli.json",
     "obituario": "node dist-cli/cli/obituario.js",
+    "mcp": "node dist-cli/mcp/server.js",
+    "smoke:mcp": "node scripts/mcp-smoke.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit",
     "test": "vitest run",

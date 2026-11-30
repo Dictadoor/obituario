@@ -18,8 +18,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       // The UI and CLI are measured too. Only the two thin entry points are excluded.
-      include: ['src/core/**', 'src/adapters/**', 'src/app/**', 'src/cli/**'],
-      exclude: ['src/app/main.tsx', 'src/app/vite-env.d.ts', 'src/cli/obituario.ts'],
+      include: ['src/core/**', 'src/adapters/**', 'src/app/**', 'src/cli/**', 'src/mcp/**'],
+      exclude: ['src/app/main.tsx', 'src/app/vite-env.d.ts', 'src/cli/obituario.ts', 'src/mcp/server.ts'],
       thresholds: {
         lines: 80,
         functions: 80,

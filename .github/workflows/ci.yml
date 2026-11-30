@@ -26,3 +26,5 @@ jobs:
       # Typecheck both tsconfig files, then run every test with the coverage gate.
       - run: npm run verify
       - run: npm run build
+      # Spawns the built MCP server over stdio (offline checks only).
+      - run: npm run smoke:mcp
