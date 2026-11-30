@@ -2,7 +2,7 @@
   "appUrl": "https://dictadoor.github.io/obituario/",
   "repoUrl": "https://github.com/Dictadoor/obituario",
   "browser": "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  "startedAt": "2026-11-30T00:36:17.249Z",
+  "startedAt": "2026-11-30T02:51:05.744Z",
   "checks": [
     {
       "name": "page title",
@@ -42,17 +42,51 @@
       "client": 320
     },
     {
+      "name": "Copy as Markdown puts the plan on the clipboard",
+      "ok": true,
+      "copiedChars": 326
+    },
+    {
+      "name": "Download Markdown saves obituario-nodejs-18.md",
+      "ok": true,
+      "suggestedFilename": "obituario-nodejs-18.md"
+    },
+    {
+      "name": "downloaded file has the same Markdown as the clipboard (line endings normalised)",
+      "ok": true,
+      "downloadedChars": 320,
+      "clipboardChars": 326,
+      "clipboardCrlf": true,
+      "downloadedCrlf": false
+    },
+    {
+      "name": "ZIP with only .github/workflows/ci.yml keeps the workflow path and finds its runner",
+      "ok": true,
+      "source": "ZIP archive obituario-workflow-only-7384.zip",
+      "notices": 2,
+      "location": ".github/workflows/ci.yml:5"
+    },
+    {
+      "name": "?repo= deep link scans the repository without any click",
+      "ok": true,
+      "deepLink": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario",
+      "elapsedMs": 10899,
+      "source": "github.com/Dictadoor/obituario at commit 8cfe7e4, 106 files read",
+      "field": "https://github.com/Dictadoor/obituario",
+      "url": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario"
+    },
+    {
       "name": "GitHub scan completed in the browser",
       "ok": true,
-      "elapsedMs": 8029,
+      "elapsedMs": 8535,
       "alertText": null,
-      "sourceText": "github.com/Dictadoor/obituario at commit 23c3643, 90 files read",
+      "sourceText": "github.com/Dictadoor/obituario at commit 8cfe7e4, 106 files read",
       "notices": 38
     },
     {
       "name": "line links are pinned to a commit SHA",
       "ok": true,
-      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/23c364332eaa930d937a88a98772a136e731d402/tests/fixtures/sample-repo/package.json#L5"
+      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/8cfe7e48a5e4b95757e1bacfe209f3dab591ac9d/tests/fixtures/sample-repo/package.json#L5"
     },
     {
       "name": "contacted api.github.com, raw.githubusercontent.com and endoflife.date",
@@ -61,7 +95,7 @@
         "api.github.com": 3,
         "dictadoor.github.io": 3,
         "endoflife.date": 25,
-        "raw.githubusercontent.com": 90
+        "raw.githubusercontent.com": 106
       }
     },
     {
@@ -95,6 +129,6 @@
     }
   ],
   "browserVersion": "158.0.8127.37",
-  "finishedAt": "2026-11-30T00:36:29.781Z",
+  "finishedAt": "2026-11-30T02:51:35.269Z",
   "passed": true
 }

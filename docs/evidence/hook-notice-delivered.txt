@@ -1,0 +1,5 @@
+Saved: tests/fixtures/sample-repo/.nvmrc
+Checked: 2026-11-30T02:40:19.312Z
+Obituario: tests/fixtures/sample-repo/.nvmrc declares 1 dead or critical dependency.
+DEAD nodejs 18 · end of life 2025-04-30 (579 days ago) · support ended 2023-10-18 · migrate to 26 · tests/fixtures/sample-repo/.nvmrc:1
+Hook context: {"dead":1,"critical":0,"top":[{"p":"nodejs","c":"18","f":"tests/fixtures/sample-repo/.nvmrc:1"}]}
