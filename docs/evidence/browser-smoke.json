@@ -2,7 +2,7 @@
   "appUrl": "https://dictadoor.github.io/obituario/",
   "repoUrl": "https://github.com/Dictadoor/obituario",
   "browser": "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  "startedAt": "2026-11-30T03:16:01.999Z",
+  "startedAt": "2026-11-30T03:56:18.526Z",
   "checks": [
     {
       "name": "page title",
@@ -62,7 +62,7 @@
     {
       "name": "ZIP with only .github/workflows/ci.yml keeps the workflow path and finds its runner",
       "ok": true,
-      "source": "ZIP archive obituario-workflow-only-23116.zip",
+      "source": "ZIP archive obituario-workflow-only-9464.zip",
       "notices": 2,
       "location": ".github/workflows/ci.yml:5"
     },
@@ -101,23 +101,23 @@
       "name": "?repo= deep link scans the repository without any click",
       "ok": true,
       "deepLink": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario",
-      "elapsedMs": 12385,
-      "source": "github.com/Dictadoor/obituario at commit a492e91, 106 files read",
+      "elapsedMs": 12770,
+      "source": "github.com/Dictadoor/obituario at commit 472ddf7, 108 files read",
       "field": "https://github.com/Dictadoor/obituario",
       "url": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario"
     },
     {
       "name": "GitHub scan completed in the browser",
       "ok": true,
-      "elapsedMs": 9469,
+      "elapsedMs": 9942,
       "alertText": null,
-      "sourceText": "github.com/Dictadoor/obituario at commit a492e91, 106 files read",
+      "sourceText": "github.com/Dictadoor/obituario at commit 472ddf7, 108 files read",
       "notices": 38
     },
     {
       "name": "line links are pinned to a commit SHA",
       "ok": true,
-      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/a492e91fdd4f98f1891be27b084af0791fbea92f/tests/fixtures/sample-repo/package.json#L5"
+      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/472ddf744e137fbd962d2b02e4040834efa2317c/tests/fixtures/sample-repo/package.json#L5"
     },
     {
       "name": "contacted api.github.com, raw.githubusercontent.com and endoflife.date",
@@ -126,7 +126,7 @@
         "api.github.com": 3,
         "dictadoor.github.io": 3,
         "endoflife.date": 25,
-        "raw.githubusercontent.com": 106
+        "raw.githubusercontent.com": 108
       }
     },
     {
@@ -160,6 +160,6 @@
     }
   ],
   "browserVersion": "158.0.8127.37",
-  "finishedAt": "2026-11-30T03:17:08.378Z",
+  "finishedAt": "2026-11-30T03:57:27.637Z",
   "passed": true
 }

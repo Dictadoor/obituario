@@ -1,7 +1,17 @@
 # Obituario – Blockers
 
 **Last updated**: 2026-11-30 (UTC)
-**Phase**: D (MCP server, save hook)
+**Phase**: E (accessibility, README, deployment, judging drafts)
+
+## Current state (Phase E)
+
+No blockers. CI run `46349851418` and Pages run `46349851442` green on `472ddf7`; deployed browser check 23 of 23 and accessibility check 22 of 22 (`docs/evidence/browser-smoke.json`, `docs/evidence/a11y.json`).
+
+| ID | Item | State |
+|----|------|-------|
+| E1 | `git push origin main` blocked by a Kiro rule on the first attempt | Resolved: the owner approved the push on request. |
+| E2 | Local `git archive` ZIP with one hyphenated top-level folder loses that folder | Known limitation, documented in the README, not fixed in this release. |
+| E3 | Video recording, upload, Devpost submission | Left to the team. |
 
 ## Current state (Phase D)
 
@@ -41,4 +51,3 @@ No test failed three times. No threshold was changed. Coverage now also measures
 | Lambda status | Status follows endoflife.date `eol` (the AWS block-update date). The AWS deprecation date is shown separately as "Active support ended". |
 | `npm audit` | 10 dev-dependency vulnerabilities, not triaged. |
 | `hookContext.ts` | 50 % branch coverage. |
-| Kiro evidence | No in-Kiro hook run or MCP call yet (Phase D). |

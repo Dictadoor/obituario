@@ -2,7 +2,20 @@
 
 Date: 2026-11-29, updated 2026-11-30 (UTC)
 
-Phases completed: A [x] B [x] C [x] (green locally, in CI, on Pages and in a real browser on `23c3643`) D [ ] (built and tested; MCP registration in Kiro waits on the owner) E [ ]
+Phases completed: A [x] B [x] C [x] D [x] E [x] (green locally, in CI, on Pages and in a real browser on `472ddf7`)
+
+## Phase E: accessibility, README, deployment, judging drafts
+
+| Gate | Observed result |
+| --- | --- |
+| `npm run verify` | Exit 0. 626 of 626 tests. Coverage 93.91 % lines, 91.47 % branches, 95.27 % functions (thresholds unchanged). |
+| `npm run build` | Exit 0 with `VITE_BASE=/obituario/`. |
+| Accessibility | `scripts/a11y-check.mjs` runs axe-core 4.14.1 in Chrome on the main screen, scan results and migration dialog at 1280 and 320 px, and checks keyboard order, focus rings, dialog focus, Tab containment, Escape and focus return. 22 of 22 on https://dictadoor.github.io/obituario/ at 2026-11-30T03:56Z (`docs/evidence/a11y.json`). Defect found and fixed: each hidden file input sat after its label, so focusing ZIP highlighted Folder and focusing Folder highlighted nothing (`a11c937`, regression test added). Chrome's modal dialog lets Tab reach the browser toolbar; the check fails only if page content behind the dialog gets focus. |
+| Commits | `a11c937` fix, `58dd47d` a11y checks, `5e2b1f0` README, `2ea5fb3` Devpost drafts, `472ddf7` SHA-link wording in the drafts. Pushed `ee8056a..472ddf7`. |
+| CI and Pages | CI run `46349851418` and Pages run `46349851442` succeeded on `472ddf7`. |
+| Deployed browser check | 23 of 23 at 2026-11-30T03:57Z (`docs/evidence/browser-smoke.json`): demo, Copy and Download, workflow-only ZIP, `infra/Dockerfile` ZIP, real GitHub archive, `?repo=Dictadoor/obituario/tree/e445536…` scanned that commit before and after a reload, `?repo=` deep link, live GitHub scan, no codeload, no Authorization header. |
+| Judging drafts | `docs/devpost/story.md` and `docs/devpost/demo-script.md`. The story says that only a link with an explicit commit SHA keeps the commit; repository and branch links read the latest commit. The demo reloads a `/tree/<sha>` link. |
+| Known limitation | A ZIP made locally with `git archive` whose files all share one hyphenated top-level folder loses that folder (reproduced: `my-service/Dockerfile` reported as `Dockerfile:1`). Documented in the README, not fixed in this release. |
 
 ## Phase D: MCP server and save hook
 
@@ -88,9 +101,9 @@ Kiro IDE authored the specs, steering, scaffold, lifecycle core, scanners, adapt
 
 - `hookContext.ts` branch coverage 50 %.
 - `npm audit`: 10 dev-dependency vulnerabilities, not triaged.
-- No in-Kiro hook execution or MCP evidence (Phase D).
 - GitHub Action pins are still looked up on endoflife.date, which answers 404 (shown as unknown).
+- Local `git archive` ZIPs with one hyphenated top-level folder lose that folder (documented).
 
 ## Next
 
-Owner: copy `docs/kiro-mcp.json` to `.kiro/settings/mcp.json` (with `dist-cli` built), then ask Kiro chat to run `check_eol` for `nodejs 18`. That call is the remaining Phase D evidence. Then Phase E.
+Team: record the demo video from `docs/devpost/demo-script.md`, upload it, and submit `docs/devpost/story.md` on Devpost.
