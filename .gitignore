@@ -9,6 +9,9 @@ build/
 # Local hook run log (evidence excerpts are copied to docs/evidence/)
 .kiro/logs/
 
+# Local Kiro MCP registration; the public template is docs/kiro-mcp.json
+.kiro/settings/mcp.json
+
 # Coverage
 coverage/
 .nyc_output/
