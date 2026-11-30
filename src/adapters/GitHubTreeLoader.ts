@@ -33,11 +33,12 @@
 
 import { ArchiveError, DEFAULT_ARCHIVE_LIMITS, type ArchiveLimits } from '../core/archiveLimits.js';
 import { normaliseArchivePath } from '../core/archivePath.js';
+import { mapBounded } from '../core/concurrency.js';
 import { shouldExclude } from '../core/exclusions.js';
 import { parseGitHubUrl, type GitHubRepoRef } from '../core/githubUrl.js';
 import type { FileEntry, FileReader } from '../core/ports.js';
 import { isScanTarget } from '../core/scanTargets.js';
-import { readCapped, statusError, type FetchLike } from './githubHttp.js';
+import { readCapped, statusError, type FetchLike, type ReadCappedOptions } from './githubHttp.js';
 
 export interface TreeLoadOptions {
   fetch?: FetchLike;
@@ -91,7 +92,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 interface Requester {
   /** GET with a hard byte cap enforced while reading, and a per-request timeout. */
-  get(url: string, accept: string | null, maxBytes: number, tooLarge?: () => ArchiveError): Promise<Uint8Array>;
+  get(url: string, accept: string | null, maxBytes: number, options?: ReadCappedOptions): Promise<Uint8Array>;
 }
 
 /** A raw file sent more bytes than the tree listing declared for it. */
@@ -104,7 +105,7 @@ function sizeMismatch(): ArchiveError {
 
 function makeRequester(doFetch: FetchLike, timeoutMs: number): Requester {
   return {
-    async get(url, accept, maxBytes, tooLarge) {
+    async get(url, accept, maxBytes, options) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
@@ -124,7 +125,7 @@ function makeRequester(doFetch: FetchLike, timeoutMs: number): Requester {
         }
         if (!response.ok) throw statusError(response);
         try {
-          return await readCapped(response, maxBytes, tooLarge);
+          return await readCapped(response, maxBytes, options);
         } catch (error) {
           if (error instanceof ArchiveError) throw error;
           if (controller.signal.aborted) throw new ArchiveError('timeout', 'A request to GitHub timed out.');
@@ -212,27 +213,6 @@ function selectBlobs(tree: unknown, limits: ArchiveLimits, maxFiles: number): Bl
   return selected.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
-/** Runs `worker` over `items` with at most `limit` in flight; the first failure stops new work. */
-async function mapBounded<T, R>(items: T[], limit: number, worker: (item: T) => Promise<R>): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  let failure: unknown = null;
-  const run = async (): Promise<void> => {
-    while (failure === null && next < items.length) {
-      const index = next;
-      next += 1;
-      try {
-        results[index] = await worker(items[index] as T);
-      } catch (error) {
-        if (failure === null) failure = error;
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, run));
-  if (failure !== null) throw failure;
-  return results;
-}
-
 /**
  * Loads a public GitHub repository for scanning, using only CORS-readable endpoints.
  * @param target A github.com URL or an already parsed reference.
@@ -271,7 +251,9 @@ export async function loadGitHubTree(
       `${RAW}/${repoPath(repo)}/${commitSha}/${encodePath(blob.path)}`,
       null,
       blob.size,
-      sizeMismatch,
+      // The cap is on decoded bytes; raw.githubusercontent.com gzips text, so
+      // Content-Length (the encoded size) must not be compared with it.
+      { tooLarge: sizeMismatch, trustContentLength: false },
     ),
   );
 

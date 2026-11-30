@@ -36,19 +36,35 @@ export function statusError(response: Response): ArchiveError {
 
 const archiveTooLarge = () => new ArchiveError('archive-too-large', 'The archive is larger than the allowed size.');
 
+export interface ReadCappedOptions {
+  /** Builds the error for an overflow. Defaults to 'archive-too-large'. */
+  tooLarge?: () => ArchiveError;
+  /**
+   * Reject early when Content-Length exceeds the cap. Only valid when the cap is
+   * on the transferred size. When the cap is on the decoded size, pass false:
+   * with Content-Encoding the length is the *encoded* size, which for small
+   * files exceeds the real size (measured 2026-11-29: an 8-byte file from
+   * raw.githubusercontent.com arrives gzip-encoded with Content-Length 28), and
+   * browsers cannot read Content-Encoding on cross-origin responses.
+   */
+  trustContentLength?: boolean;
+}
+
 /**
- * Reads a response body and fails as soon as it passes `maxBytes`: first on a
- * declared Content-Length, then while streaming, so no byte past the cap is kept.
- * @param tooLarge Builds the error for an overflow. Defaults to 'archive-too-large'.
+ * Reads a response body and fails as soon as the decoded bytes pass `maxBytes`,
+ * so no byte past the cap is kept. Optionally rejects earlier on Content-Length.
  */
 export async function readCapped(
   response: Response,
   maxBytes: number,
-  tooLarge: () => ArchiveError = archiveTooLarge,
+  options: ReadCappedOptions = {},
 ): Promise<Uint8Array> {
+  const tooLarge = options.tooLarge ?? archiveTooLarge;
 
-  const declared = Number(response.headers.get('content-length'));
-  if (Number.isFinite(declared) && declared > maxBytes) throw tooLarge();
+  if (options.trustContentLength !== false) {
+    const declared = Number(response.headers.get('content-length'));
+    if (Number.isFinite(declared) && declared > maxBytes) throw tooLarge();
+  }
 
   if (response.body === null) {
     const buffer = new Uint8Array(await response.arrayBuffer());

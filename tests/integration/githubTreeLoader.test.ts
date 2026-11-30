@@ -385,8 +385,30 @@ describe('loadGitHubTree – limits', () => {
     expect(error.code).toBe('archive-too-large');
   });
 
-  it('rejects early on a Content-Length above the tree-declared size without reading the body', async () => {
+  /**
+   * CHANGED after the real-browser check (Phase C): this test used to assert an
+   * early rejection when Content-Length exceeded the tree-declared size. That
+   * is wrong for raw.githubusercontent.com, which gzips text: measured on
+   * 2026-11-29, the 8-byte tests/fixtures/sample-repo/.nvmrc arrives with
+   * `Content-Encoding: gzip` and `Content-Length: 28`, and the browser scan of a
+   * real repository failed on such files. Content-Length is now ignored for raw
+   * files and the cap is enforced on decoded bytes while streaming.
+   */
+  it('accepts a small gzip-served file whose Content-Length exceeds its decoded size (measured case)', async () => {
+    const repo = standardRepo();
+    const { fetch } = fakeGitHub(repo, url =>
+      url.endsWith('/.nvmrc')
+        ? new Response(CONTENT['.nvmrc'], { status: 200, headers: { 'content-length': '28', 'content-encoding': 'gzip' } })
+        : undefined,
+    );
+    const loaded = await loadGitHubTree('https://github.com/octo/hello', { fetch });
+    const nvmrc = (await loaded.reader.list()).find(f => f.path === '.nvmrc');
+    expect(new TextDecoder().decode(await nvmrc?.read())).toBe(CONTENT['.nvmrc']);
+  });
+
+  it('still rejects decoded content above the declared size, whatever Content-Length says', async () => {
     let pulls = 0;
+    const declared = enc.encode(CONTENT['go.mod'] as string).length;
     const { fetch } = fakeGitHub(standardRepo(), url => {
       if (!url.endsWith('/go.mod')) return undefined;
       const body = new ReadableStream<Uint8Array>({
@@ -395,12 +417,12 @@ describe('loadGitHubTree – limits', () => {
           controller.enqueue(enc.encode('x'.repeat(16)));
         },
       });
-      return new Response(body, { status: 200, headers: { 'content-length': '100000' } });
+      // A small, plausible-looking Content-Length must not hide an oversize body.
+      return new Response(body, { status: 200, headers: { 'content-length': '5' } });
     });
     const error = await failureOf(loadGitHubTree('https://github.com/octo/hello', { fetch }));
     expect(error.code).toBe('archive-too-large');
-    // The stream may prefetch once on construction, but is never drained.
-    expect(pulls).toBeLessThanOrEqual(1);
+    expect(pulls).toBeLessThanOrEqual(Math.ceil(declared / 16) + 2);
   });
 
   it('stops reading an endless raw body at the first chunk past the declared size', async () => {
