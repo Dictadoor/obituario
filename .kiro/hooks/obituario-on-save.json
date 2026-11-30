@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Obituario: check saved declaration files",
+      "trigger": "PostFileSave",
+      "description": "When a runtime, base image, CI or infrastructure file is saved, scans only that file with the built Obituario CLI. Exit 1 hands the agent a short notice plus the compact hook context (≤512 chars) when something is dead or critical; otherwise it is silent. Every run is logged to .kiro/logs/obituario-hook.jsonl. Requires `npm run build:cli`.",
+      "matcher": "(^|[\\\\/])(package\\.json|\\.nvmrc|\\.node-version|\\.python-version|Pipfile|pyproject\\.toml|runtime\\.txt|go\\.mod|\\.ruby-version|Gemfile|global\\.json|Directory\\.Build\\.props|Dockerfile(\\.[^\\\\/]+)?|docker-compose[^\\\\/]*\\.ya?ml|template\\.ya?ml|serverless\\.ya?ml|[^\\\\/]+\\.csproj|[^\\\\/]+\\.tf)$|\\.github[\\\\/]workflows[\\\\/][^\\\\/]+\\.ya?ml$",
+      "action": {
+        "type": "command",
+        "command": "node dist-cli/cli/obituario.js hook --log .kiro/logs/obituario-hook.jsonl",
+        "timeout": 30
+      }
+    }
+  ]
+}

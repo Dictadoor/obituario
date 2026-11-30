@@ -6,6 +6,9 @@ dist/
 dist-cli/
 build/
 
+# Local hook run log (evidence excerpts are copied to docs/evidence/)
+.kiro/logs/
+
 # Coverage
 coverage/
 .nyc_output/
