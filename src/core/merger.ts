@@ -3,7 +3,8 @@
  * Groups artifacts by (ecosystem, product, cycle) and de-duplicates locations.
  */
 
-import type { Artifact, Location } from './models.js';
+import type { Artifact, Location, Requirement } from './models.js';
+import { constraintKey } from './versionConstraint.js';
 
 function locationKey(loc: Location): string {
   return `${loc.file}:${loc.line}`;
@@ -45,5 +46,33 @@ export function mergeArtifacts(artifacts: Artifact[]): Artifact[] {
     }
   }
 
+  return Array.from(groups.values());
+}
+
+/**
+ * Merges requirements that state the same constraint for the same product,
+ * however it was spelled (">=5.7" in composer.json, "5.7+" in a README), so
+ * equivalent evidence is one entry with every location. Duplicate (file, line)
+ * pairs are removed, as for artifacts.
+ */
+export function mergeRequirements(requirements: Requirement[]): Requirement[] {
+  const groups = new Map<string, Requirement>();
+  for (const requirement of requirements) {
+    // Wording kept as written never merges with a constraint that was read.
+    const written = requirement.asWritten === true ? 'written' : 'read';
+    const key = `${requirement.ecosystem}::${requirement.product}::${written}::${constraintKey(requirement.constraint)}`;
+    const existing = groups.get(key);
+    if (existing === undefined) {
+      groups.set(key, { ...requirement, locations: [...requirement.locations] });
+      continue;
+    }
+    const seen = new Set(existing.locations.map(locationKey));
+    for (const loc of requirement.locations) {
+      if (!seen.has(locationKey(loc))) {
+        existing.locations.push(loc);
+        seen.add(locationKey(loc));
+      }
+    }
+  }
   return Array.from(groups.values());
 }

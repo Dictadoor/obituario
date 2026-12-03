@@ -4,7 +4,7 @@
 
 import { ArchiveError } from '../core/archiveLimits.js';
 import { InvalidGitHubUrlError } from '../core/githubUrl.js';
-import type { Finding, Location } from '../core/models.js';
+import type { Finding, Location, Requirement } from '../core/models.js';
 import type { Locale, Messages } from './i18n.js';
 import type { SourceInfo } from './types.js';
 
@@ -68,6 +68,28 @@ export function leadFinding(findings: readonly Finding[]): Finding | null {
 /** Heading of a notice, for example "nodejs 18" or "aws-lambda nodejs18.x". */
 export function findingName(finding: Finding): string {
   return `${finding.artifact.product} ${finding.artifact.cycle}`;
+}
+
+/** Display names for products that appear as requirements; others show their slug. */
+const PRODUCT_NAMES: Readonly<Record<string, string>> = {
+  php: 'PHP',
+  mysql: 'MySQL',
+  mariadb: 'MariaDB',
+  nodejs: 'Node.js',
+  python: 'Python',
+};
+
+/** Heading of a requirement: "PHP 8.0 or later" for a plain minimum, else the constraint as kept. */
+export function requirementName(requirement: Requirement, m: Messages): string {
+  const name = PRODUCT_NAMES[requirement.product] ?? requirement.product;
+  const minimum = /^>=(\d+(?:\.\d+)*)$/.exec(requirement.constraint);
+  return `${name} ${minimum?.[1] === undefined ? requirement.constraint : m.requirements.orLater(minimum[1])}`;
+}
+
+/** Stable id for a requirement, usable in DOM ids. */
+export function requirementId(requirement: Requirement): string {
+  const raw = `${requirement.ecosystem}-${requirement.product}-${requirement.constraint}`;
+  return `requirement-${raw.replace(/[^A-Za-z0-9_-]/g, '_')}`;
 }
 
 /** File name for a downloaded plan, e.g. "obituario-nodejs-18.md" or "obituario-actions-checkout-3.md". */

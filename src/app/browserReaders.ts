@@ -10,7 +10,7 @@ import { ArchiveError, DEFAULT_ARCHIVE_LIMITS, type ArchiveLimits } from '../cor
 import { normaliseArchivePath } from '../core/archivePath.js';
 import { shouldExclude } from '../core/exclusions.js';
 import type { FileEntry, FileReader } from '../core/ports.js';
-import { isScanTarget } from '../core/scanTargets.js';
+import { scanTargetFilter } from '../core/scanTargets.js';
 import { ZipFileReader } from '../adapters/ZipFileReader.js';
 import { AmbiguousZipRootError, type LocalFile, type ZipRootChoice } from './types.js';
 
@@ -60,6 +60,19 @@ export function folderReader(
   let name = '';
   let total = 0;
   const entries: FileEntry[] = [];
+  // Paths relative to the picked folder; project READMEs depend on their siblings.
+  const relativePath = (file: LocalFile): string => {
+    const relative = normaliseArchivePath(file.webkitRelativePath || file.name);
+    const slash = relative.indexOf('/');
+    return slash > 0 ? relative.slice(slash + 1) : relative;
+  };
+  const isTarget = scanTargetFilter(files.flatMap(file => {
+    try {
+      return [relativePath(file)];
+    } catch {
+      return []; // rejected, in order, by the loop below
+    }
+  }));
   for (const file of files) {
     const relative = normaliseArchivePath(file.webkitRelativePath || file.name);
     const slash = relative.indexOf('/');
@@ -67,7 +80,7 @@ export function folderReader(
     const path = slash > 0 ? relative.slice(slash + 1) : relative;
 
     if (path === '' || file.size > limits.maxFileBytes) continue;
-    if (shouldExclude(path, file.size) || !isScanTarget(path)) continue;
+    if (shouldExclude(path, file.size) || !isTarget(path)) continue;
 
     total += file.size;
     if (total > limits.maxTotalUncompressedBytes) {

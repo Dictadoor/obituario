@@ -6,7 +6,7 @@
  *
  *   1. Returns at least one Artifact.
  *   2. Each Artifact has a non-empty product string.
- *   3. Each Artifact has a non-empty cycle string.
+ *   3. Each Artifact has a non-empty cycle string; each Requirement a non-empty constraint.
  *   4. Each Artifact has at least one Location.
  *   5. Each Location has path === the fixture file path.
  *   6. Each Location has a line number ≥ 1.
@@ -30,7 +30,8 @@ import { actionsScanner } from '../../src/core/scanners/actionsScanner.js';
 import { lambdaScanner }  from '../../src/core/scanners/lambdaScanner.js';
 import { aiModelScanner } from '../../src/core/scanners/aiModelScanner.js';
 
-import type { Artifact, Ecosystem } from '../../src/core/models.js';
+import type { Artifact, Ecosystem, Requirement } from '../../src/core/models.js';
+import { isRequirement } from '../../src/core/versionConstraint.js';
 import type { FileEntry } from '../../src/core/ports.js';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -49,7 +50,7 @@ function entry(path: string, content: string): FileEntry {
  * @param fixturePath  The single file path passed to the scanner.
  */
 function assertContract(
-  artifacts: Artifact[],
+  artifacts: Array<Artifact | Requirement>,
   ecosystem: Ecosystem,
   fixturePath: string,
 ): void {
@@ -63,9 +64,11 @@ function assertContract(
     expect(typeof artifact.product, 'product must be a string').toBe('string');
     expect(artifact.product.length, 'product must be non-empty').toBeGreaterThan(0);
 
-    // Shape: cycle
-    expect(typeof artifact.cycle, 'cycle must be a string').toBe('string');
-    expect(artifact.cycle.length, 'cycle must be non-empty').toBeGreaterThan(0);
+    // Shape: cycle, or for a requirement (a range, never evaluated) its constraint.
+    // CHANGED: scanners may now return requirements, which have no cycle.
+    const version = isRequirement(artifact) ? artifact.constraint : artifact.cycle;
+    expect(typeof version, 'cycle or constraint must be a string').toBe('string');
+    expect(version.length, 'cycle or constraint must be non-empty').toBeGreaterThan(0);
 
     // Shape: locations
     expect(artifact.locations.length, 'must have at least one location').toBeGreaterThan(0);
@@ -92,7 +95,7 @@ describe('contract: nodeScanner', () => {
     const artifacts = await nodeScanner([entry(path, '20.11.0\n')]);
     assertContract(artifacts, 'nodejs', path);
     expect(artifacts[0]?.product).toBe('nodejs');
-    expect(artifacts[0]?.cycle).toBe('20');
+    expect(artifacts[0]).toMatchObject({ cycle: '20' });
   });
 
   it('satisfies shape invariants from package.json engines.node', async () => {
@@ -101,7 +104,8 @@ describe('contract: nodeScanner', () => {
     const artifacts = await nodeScanner([entry(path, content)]);
     assertContract(artifacts, 'nodejs', path);
     expect(artifacts[0]?.product).toBe('nodejs');
-    expect(artifacts[0]?.cycle).toBe('18');
+    // CHANGED from cycle '18': a minimum is a requirement, never an installed version.
+    expect(artifacts[0]).toMatchObject({ constraint: '>=18.0.0' });
   });
 });
 
@@ -113,7 +117,7 @@ describe('contract: pythonScanner', () => {
     const artifacts = await pythonScanner([entry(path, '3.11.4\n')]);
     assertContract(artifacts, 'python', path);
     expect(artifacts[0]?.product).toBe('python');
-    expect(artifacts[0]?.cycle).toBe('3.11');
+    expect(artifacts[0]).toMatchObject({ cycle: '3.11' });
   });
 
   it('satisfies shape invariants from pyproject.toml', async () => {
@@ -121,7 +125,8 @@ describe('contract: pythonScanner', () => {
     const content = '[project]\nrequires-python = ">=3.12"\n';
     const artifacts = await pythonScanner([entry(path, content)]);
     assertContract(artifacts, 'python', path);
-    expect(artifacts[0]?.cycle).toBe('3.12');
+    // CHANGED from cycle '3.12': a minimum is a requirement, never an installed version.
+    expect(artifacts[0]).toMatchObject({ constraint: '>=3.12' });
   });
 });
 

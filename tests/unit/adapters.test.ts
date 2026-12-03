@@ -91,7 +91,11 @@ describe('NodeFileReader on tests/fixtures/sample-repo', () => {
         byKey.get(key)?.artifact.locations.map(l => `${l.file}:${l.line}`).sort();
 
       expect(where('nodejs:nodejs:18')).toEqual(['.nvmrc:1']);
-      expect(where('nodejs:nodejs:16')).toEqual(['package.json:5']);
+      // CHANGED: engines.node ">=16.0.0" is a minimum, so it is a requirement, never cycle 16.
+      expect(where('nodejs:nodejs:16')).toBeUndefined();
+      expect(result.requirements).toEqual([
+        { ecosystem: 'nodejs', product: 'nodejs', constraint: '>=16.0.0', locations: [{ file: 'package.json', line: 5, raw: '>=16.0.0', evidence: 'requirement' }] },
+      ]);
       expect(where('python:python:3.11')).toEqual(['.python-version:1']);
       expect(where('go:go:1.21')).toEqual(['go.mod:3']);
       expect(where('ruby:ruby:3.2')).toEqual(['.ruby-version:1']);

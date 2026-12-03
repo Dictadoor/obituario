@@ -7,7 +7,7 @@
  */
 
 import type { ArchiveErrorCode } from '../core/archiveLimits.js';
-import type { Ecosystem, EolStatus } from '../core/models.js';
+import type { Ecosystem, EolStatus, EvidenceKind } from '../core/models.js';
 
 export type Locale = 'en' | 'es';
 export const LOCALES: readonly Locale[] = ['en', 'es'];
@@ -97,12 +97,39 @@ const en = {
     'github-actions': 'GitHub Actions',
     'aws-lambda': 'AWS Lambda runtime',
     'ai-model': 'AI model',
+    php: 'PHP runtime',
+    database: 'Database server',
   } satisfies Record<Ecosystem, string>,
+  /** What a location says about the version. "version" is a declared version. */
+  evidence: {
+    version: 'Declared version',
+    requirement: 'Version requirement',
+    platform: 'Composer platform target',
+    documented: 'Documented requirement',
+  } satisfies Record<EvidenceKind | 'version', string>,
+  requirements: {
+    heading: 'Requirements on record',
+    intro: 'Each one states a minimum or a range, not the version that is installed, so no end of life is counted for it.',
+    count: (n: number) => `${enPlural(n, 'requirement', 'requirements')} on record`,
+    orLater: (version: string) => `${version} or later`,
+    asWritten: 'As written',
+    notInterpreted: 'Not interpreted: the wording is shown as written, and no end of life is evaluated.',
+  },
+  verdict: {
+    noEndOfSupport: 'Scan complete. No version checked is past its end of life or reaches it within a year.',
+    noEndOfSupportKnown: 'Scan complete. No version with lifecycle data is past its end of life or reaches it within a year.',
+    unconfirmedTitle: 'Support status could not be confirmed',
+    unconfirmedBody: 'No lifecycle data was found for any version checked, so none is reported as supported or as out of support. Check these versions with their maintainers.',
+    unconfirmedSome: (n: number) =>
+      `Support status could not be confirmed for ${enPlural(n, 'version', 'versions')}: no lifecycle data was found. ${n === 1 ? 'It is' : 'They are'} marked Unknown.`,
+    requirementsOnlyTitle: 'Only version requirements were found',
+    requirementsOnlyBody: 'The scanned files state a minimum or a range, not the version that runs, so there is no end of life to count down. Pin a version, for example in .php-version, .tool-versions or composer.json config.platform, to get a countdown.',
+  },
   results: {
     heading: 'Notices',
     examined: (n: number) => `${enPlural(n, 'declaration', 'declarations')} examined`,
     empty: 'We found no versions Obituario can evaluate in the scanned files.',
-    emptyHint: 'Obituario reads version declarations such as .nvmrc, the engines field in package.json, Dockerfiles, Compose files, GitHub Actions workflows, AWS Lambda templates and AI model IDs. A project without them has nothing to count down.',
+    emptyHint: 'Obituario reads version declarations such as .nvmrc, .python-version, .php-version and .tool-versions, the engines field in package.json, composer.json, Dockerfiles, Compose files, GitHub Actions workflows, AWS Lambda templates and AI model IDs, plus PHP, MySQL and MariaDB requirements labelled as such in a README. A project without them has nothing to count down.',
     again: 'Read another repository',
     leadKicker: 'Next end of life',
     summaryLabel: 'Notices by status',
@@ -241,12 +268,40 @@ const es: Messages = {
     'github-actions': 'GitHub Actions',
     'aws-lambda': 'Entorno de AWS Lambda',
     'ai-model': 'Modelo de IA',
+    php: 'Entorno PHP',
+    database: 'Servidor de base de datos',
+  },
+  evidence: {
+    version: 'Versión declarada',
+    requirement: 'Requisito de versión',
+    platform: 'Plataforma objetivo de Composer',
+    documented: 'Requisito documentado',
+  },
+  requirements: {
+    heading: 'Requisitos registrados',
+    intro: 'Cada uno indica un mínimo o un rango, no la versión instalada, así que no se calcula un fin de vida para él.',
+    count: (n: number) => (n === 1 ? '1 requisito registrado' : `${n} requisitos registrados`),
+    orLater: (version: string) => `${version} o posterior`,
+    asWritten: 'Tal como está escrito',
+    notInterpreted: 'Sin interpretar: el texto se muestra tal como está escrito y no se evalúa ningún fin de vida.',
+  },
+  verdict: {
+    noEndOfSupport: 'Análisis completo. Ninguna versión revisada ha pasado su fin de vida ni lo alcanza en el próximo año.',
+    noEndOfSupportKnown: 'Análisis completo. Ninguna versión con datos de ciclo de vida ha pasado su fin de vida ni lo alcanza en el próximo año.',
+    unconfirmedTitle: 'No se pudo confirmar el estado de soporte',
+    unconfirmedBody: 'No se encontraron datos de ciclo de vida para ninguna versión revisada, así que ninguna se informa como soportada ni como fuera de soporte. Consulta estas versiones con sus responsables.',
+    unconfirmedSome: (n: number) =>
+      n === 1
+        ? 'No se pudo confirmar el estado de soporte de 1 versión: no se encontraron datos de ciclo de vida. Está marcada como Desconocido.'
+        : `No se pudo confirmar el estado de soporte de ${n} versiones: no se encontraron datos de ciclo de vida. Están marcadas como Desconocido.`,
+    requirementsOnlyTitle: 'Solo encontramos requisitos de versión',
+    requirementsOnlyBody: 'Los archivos analizados indican un mínimo o un rango, no la versión que se ejecuta, así que no hay un fin de vida que contar. Fija una versión, por ejemplo en .php-version, .tool-versions o config.platform de composer.json, para obtener una cuenta atrás.',
   },
   results: {
     heading: 'Esquelas',
     examined: (n: number) => `${esPlural(n, 'declaración examinada', 'declaraciones examinadas')}`,
     empty: 'No encontramos versiones que Obituario pueda evaluar en los archivos analizados.',
-    emptyHint: 'Obituario lee declaraciones de versión como .nvmrc, el campo engines de package.json, Dockerfiles, archivos Compose, flujos de GitHub Actions, plantillas de AWS Lambda e identificadores de modelos de IA. Un proyecto sin ellas no tiene nada que contar.',
+    emptyHint: 'Obituario lee declaraciones de versión como .nvmrc, .python-version, .php-version y .tool-versions, el campo engines de package.json, composer.json, Dockerfiles, archivos Compose, flujos de GitHub Actions, plantillas de AWS Lambda e identificadores de modelos de IA, además de requisitos de PHP, MySQL y MariaDB indicados como tales en un README. Un proyecto sin ellas no tiene nada que contar.',
     again: 'Leer otro repositorio',
     leadKicker: 'Próximo fin de vida',
     summaryLabel: 'Esquelas por estado',

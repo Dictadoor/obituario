@@ -85,6 +85,7 @@ describe('sortFindings', () => {
 describe('hasDeathNotices', () => {
   const result = (byStatus: Partial<Record<EolStatus, number>>): ScanResult => ({
     findings: [],
+    requirements: [], // CHANGED: new ScanResult field
     hookContext: '',
     summary: {
       scannedAt: '',
@@ -115,7 +116,8 @@ describe('scanRepo read policy', () => {
       fileReader: {
         list: async () => [
           entry('.nvmrc', '20\n'),
-          entry('README.md', 'FROM ubuntu:22.04 "text-davinci-003"'),
+          // CHANGED from 'README.md': a root README is now read for documented requirements.
+          entry('docs/README.md', 'FROM ubuntu:22.04 "text-davinci-003"'),
           entry('docs/logo.png', 'png'),
           entry('node_modules/x/package.json', '{"engines":{"node":"16"}}'),
         ],

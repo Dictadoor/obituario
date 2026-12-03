@@ -192,7 +192,8 @@ describe('reading the demo edition', () => {
       '✝7Deceased', '⌛0Critical', '☾4Endangered', '?1Unknown', '✦1Alive',
     ]);
 
-    const titles = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent);
+    // CHANGED: only notice headings; the requirements section has its own level-3 heading.
+    const titles = screen.getAllByRole('article').map(a => within(a).getByRole('heading', { level: 3 }).textContent);
     expect(titles).toHaveLength(13);
     // CHANGED (press redesign): the soonest upcoming end of life now leads the
     // edition, ahead of the status order. The rest keep the old order, which
@@ -228,7 +229,13 @@ describe('reading the demo edition', () => {
 
     const node = screen.getByRole('article', { name: 'nodejs 18 Node.js runtime' });
     expect(within(node).getByText('.nvmrc:1')).toBeTruthy();
-    expect(within(node).getByText('package.json:5')).toBeTruthy();
+    // CHANGED: engines ">=18" at package.json:5 is a minimum, so it is listed under the
+    // requirements, with its evidence, instead of on the Node.js 18 notice.
+    expect(within(node).queryByText('package.json:5')).toBeNull();
+    const requirements = screen.getByRole('region', { name: 'Requirements on record' });
+    expect(within(requirements).getByRole('heading', { name: 'Node.js 18 or later' })).toBeTruthy();
+    expect(within(requirements).getByText('package.json:5')).toBeTruthy();
+    expect(within(requirements).getByText('· Version requirement', { exact: false })).toBeTruthy();
     // Local and demo sources have no links to lines.
     expect(within(node).queryByRole('link', { name: '.nvmrc:1' })).toBeNull();
   });
@@ -538,7 +545,8 @@ describe('local files', () => {
     const demoOutcome = await runDemo(clock);
     const empty: ScanOutcome = {
       source: { kind: 'folder', name: 'blank' },
-      result: { ...demoOutcome.result, findings: [], summary: { ...demoOutcome.result.summary, totalArtifacts: 0, byStatus: { dead: 0, critical: 0, endangered: 0, alive: 0, unknown: 0 } } },
+      // CHANGED: no requirements either; requirements alone have their own state.
+      result: { ...demoOutcome.result, findings: [], requirements: [], summary: { ...demoOutcome.result.summary, totalArtifacts: 0, byStatus: { dead: 0, critical: 0, endangered: 0, alive: 0, unknown: 0 } } },
     };
     renderApp(services({ demo: vi.fn(async () => empty) }));
     fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
@@ -553,12 +561,146 @@ describe('local files', () => {
     const demoOutcome = await runDemo(clock);
     const empty: ScanOutcome = {
       source: { kind: 'folder', name: 'blank' },
-      result: { ...demoOutcome.result, findings: [], summary: { ...demoOutcome.result.summary, totalArtifacts: 0, byStatus: { dead: 0, critical: 0, endangered: 0, alive: 0, unknown: 0 } } },
+      // CHANGED: no requirements either; requirements alone have their own state.
+      result: { ...demoOutcome.result, findings: [], requirements: [], summary: { ...demoOutcome.result.summary, totalArtifacts: 0, byStatus: { dead: 0, critical: 0, endangered: 0, alive: 0, unknown: 0 } } },
     };
     renderApp(services({ demo: vi.fn(async () => empty) }), ['es']);
     fireEvent.click(screen.getByRole('button', { name: 'Leer la edición de demostración' }));
     expect(await screen.findByText('No encontramos versiones que Obituario pueda evaluar en los archivos analizados.')).toBeTruthy();
     expect(screen.getByText(/^Obituario lee declaraciones de versión como \.nvmrc/)).toBeTruthy();
+  });
+
+  /** A GitHub scan whose only evidence is a README minimum and a composer.json range. */
+  async function requirementsOnly(): Promise<ScanOutcome> {
+    const demoOutcome = await runDemo(clock);
+    return {
+      source: { kind: 'github', owner: 'octo', repo: 'clinic', ref: null, commitSha: 'a'.repeat(40), files: 2 },
+      result: {
+        ...demoOutcome.result,
+        findings: [],
+        summary: { ...demoOutcome.result.summary, totalArtifacts: 0, byStatus: { dead: 0, critical: 0, endangered: 0, alive: 0, unknown: 0 } },
+        requirements: [
+          {
+            ecosystem: 'php', product: 'php', constraint: '>=8.0',
+            locations: [
+              { file: 'composer.json', line: 3, raw: '"php": ">=8.0"', evidence: 'requirement' },
+              { file: 'README.md', line: 34, raw: 'PHP 8.0 o superior', evidence: 'documented' },
+            ],
+          },
+          { ecosystem: 'database', product: 'mysql', constraint: '>=5.7', locations: [{ file: 'README.md', line: 35, raw: 'MySQL 5.7+', evidence: 'documented' }] },
+        ],
+      },
+    };
+  }
+
+  it('says when only requirements were found, and lists each with its evidence, never as a notice', async () => {
+    renderApp(services({ demo: vi.fn(requirementsOnly) }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
+    expect(await screen.findByText('Only version requirements were found')).toBeTruthy();
+    expect(screen.queryByText('We found no versions Obituario can evaluate in the scanned files.')).toBeNull();
+    expect(screen.queryAllByRole('article')).toHaveLength(0);
+    expect(screen.getByText('0 declarations examined · 2 requirements on record')).toBeTruthy();
+    const section = screen.getByRole('region', { name: 'Requirements on record' });
+    const php = within(section).getByRole('heading', { name: 'PHP 8.0 or later' }).closest('li') as HTMLElement;
+    expect(within(php).getByText('PHP runtime')).toBeTruthy();
+    expect(within(php).getByRole('link', { name: 'composer.json:3' }).getAttribute('href')).toBe(
+      `https://github.com/octo/clinic/blob/${'a'.repeat(40)}/composer.json#L3`,
+    );
+    expect(within(php).getByText('· Version requirement', { exact: false })).toBeTruthy();
+    expect(within(php).getByText('· Documented requirement', { exact: false })).toBeTruthy();
+    expect(within(php).getByText('PHP 8.0 o superior')).toBeTruthy();
+    expect(within(section).getByRole('heading', { name: 'MySQL 5.7 or later' })).toBeTruthy();
+    expect(within(section).getByText('Database server')).toBeTruthy();
+    // Requirements carry no status, countdown or plan.
+    expect(within(section).queryByRole('button')).toBeNull();
+    expect(within(section).queryByText(/Deceased|days remain|Died/)).toBeNull();
+  });
+
+  it('says the same in Spanish', async () => {
+    renderApp(services({ demo: vi.fn(requirementsOnly) }), ['es']);
+    fireEvent.click(screen.getByRole('button', { name: 'Leer la edición de demostración' }));
+    expect(await screen.findByText('Solo encontramos requisitos de versión')).toBeTruthy();
+    expect(screen.getByText('0 declaraciones examinadas · 2 requisitos registrados')).toBeTruthy();
+    const section = screen.getByRole('region', { name: 'Requisitos registrados' });
+    expect(within(section).getByRole('heading', { name: 'PHP 8.0 o posterior' })).toBeTruthy();
+    expect(within(section).getByText('Servidor de base de datos')).toBeTruthy();
+    expect(within(section).getAllByText('· Requisito documentado', { exact: false })).toHaveLength(2);
+    expect(within(section).getByText('· Requisito de versión', { exact: false })).toBeTruthy();
+  });
+
+  it('says a completed scan found nothing past or near its end of life, in both languages', async () => {
+    const demoOutcome = await runDemo(clock);
+    const alive = demoOutcome.result.findings.filter(f => f.status === 'alive' || f.status === 'unknown');
+    const platform = { ...alive[0]!, artifact: { ...alive[0]!.artifact, locations: [{ file: 'composer.json', line: 9, raw: '"php": "8.4.1"', evidence: 'platform' as const }] } };
+    const calm: ScanOutcome = {
+      source: { kind: 'folder', name: 'calm' },
+      result: {
+        ...demoOutcome.result,
+        findings: [platform, ...alive.slice(1)],
+        requirements: [],
+        summary: { ...demoOutcome.result.summary, totalArtifacts: alive.length, byStatus: { dead: 0, critical: 0, endangered: 0, alive: 1, unknown: 1 } },
+      },
+    };
+    const { unmount } = renderApp(services({ demo: vi.fn(async () => calm) }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
+    // CHANGED: one of these two findings is Unknown, so the all-clear is limited to the versions
+    // with lifecycle data and the unknown one is disclosed. It never reads as supported.
+    expect(await screen.findByText('Scan complete. No version with lifecycle data is past its end of life or reaches it within a year.')).toBeTruthy();
+    expect(screen.getByText('Support status could not be confirmed for 1 version: no lifecycle data was found. It is marked Unknown.')).toBeTruthy();
+    expect(screen.queryByText('Scan complete. No version checked is past its end of life or reaches it within a year.')).toBeNull();
+    expect(screen.getByText('· Composer platform target', { exact: false })).toBeTruthy();
+    expect(screen.queryByText('Only version requirements were found')).toBeNull();
+    unmount();
+    renderApp(services({ demo: vi.fn(async () => calm) }), ['es']);
+    fireEvent.click(screen.getByRole('button', { name: 'Leer la edición de demostración' }));
+    expect(await screen.findByText('Análisis completo. Ninguna versión con datos de ciclo de vida ha pasado su fin de vida ni lo alcanza en el próximo año.')).toBeTruthy();
+    expect(screen.getByText('No se pudo confirmar el estado de soporte de 1 versión: no se encontraron datos de ciclo de vida. Está marcada como Desconocido.')).toBeTruthy();
+    expect(screen.getByText('· Plataforma objetivo de Composer', { exact: false })).toBeTruthy();
+  });
+
+  it('gives the plain all-clear only when every version has lifecycle data', async () => {
+    const demoOutcome = await runDemo(clock);
+    const alive = demoOutcome.result.findings.filter(f => f.status === 'alive');
+    const clear: ScanOutcome = {
+      source: { kind: 'folder', name: 'clear' },
+      result: { ...demoOutcome.result, findings: alive, requirements: [], summary: { ...demoOutcome.result.summary, totalArtifacts: alive.length, byStatus: { dead: 0, critical: 0, endangered: 0, alive: alive.length, unknown: 0 } } },
+    };
+    renderApp(services({ demo: vi.fn(async () => clear) }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
+    expect(await screen.findByText('Scan complete. No version checked is past its end of life or reaches it within a year.')).toBeTruthy();
+    expect(screen.queryByText(/could not be confirmed/)).toBeNull();
+  });
+
+  it('says support could not be confirmed when every finding is Unknown, in both languages', async () => {
+    const demoOutcome = await runDemo(clock);
+    const unknown = demoOutcome.result.findings.filter(f => f.status === 'unknown');
+    const blind: ScanOutcome = {
+      source: { kind: 'folder', name: 'blind' },
+      result: { ...demoOutcome.result, findings: unknown, requirements: [], summary: { ...demoOutcome.result.summary, totalArtifacts: unknown.length, byStatus: { dead: 0, critical: 0, endangered: 0, alive: 0, unknown: unknown.length } } },
+    };
+    const { unmount } = renderApp(services({ demo: vi.fn(async () => blind) }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
+    expect(await screen.findByText('Support status could not be confirmed')).toBeTruthy();
+    expect(screen.getByText(/^No lifecycle data was found for any version checked, so none is reported as supported or as out of support\./)).toBeTruthy();
+    expect(screen.queryByText(/^Scan complete\./)).toBeNull();
+    // The unknown notices are still listed, with their file and line.
+    expect(screen.getAllByRole('article')).toHaveLength(unknown.length);
+    unmount();
+    renderApp(services({ demo: vi.fn(async () => blind) }), ['es']);
+    fireEvent.click(screen.getByRole('button', { name: 'Leer la edición de demostración' }));
+    expect(await screen.findByText('No se pudo confirmar el estado de soporte')).toBeTruthy();
+    expect(screen.getByText(/^No se encontraron datos de ciclo de vida para ninguna versión revisada/)).toBeTruthy();
+  });
+
+  it('keeps confirmed end-of-support notices and discloses the unknowns beside them', async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
+    await screen.findByRole('heading', { name: 'Notices' });
+    // The demo has 7 deceased, 4 endangered, 1 alive and 1 unknown (actions/checkout 3).
+    expect(screen.getByText('Support status could not be confirmed for 1 version: no lifecycle data was found. It is marked Unknown.')).toBeTruthy();
+    expect(screen.queryByText(/^Scan complete\./)).toBeNull();
+    expect(screen.getByRole('article', { name: 'nodejs 18 Node.js runtime' }).textContent).toContain('Deceased');
+    expect(screen.getByRole('article', { name: 'actions/checkout 3 GitHub Actions' }).textContent).toContain('Unknown');
   });
 });
 

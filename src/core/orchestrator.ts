@@ -13,12 +13,13 @@
  */
 
 import type { Clock, FileEntry, FileReader, HttpClient } from './ports.js';
-import type { ScanResult, ScanSummary, Finding, EolStatus } from './models.js';
+import type { Artifact, ScanResult, ScanSummary, Finding, EolStatus, Requirement } from './models.js';
 import { shouldExclude } from './exclusions.js';
-import { isScanTarget } from './scanTargets.js';
+import { scanTargetFilter } from './scanTargets.js';
 import { mapBounded } from './concurrency.js';
 import { runAllScanners } from './scanners/index.js';
-import { mergeArtifacts } from './merger.js';
+import { mergeArtifacts, mergeRequirements } from './merger.js';
+import { isRequirement } from './versionConstraint.js';
 import { createEolFetcher } from './eolFetcher.js';
 import { resolveEolInfo } from './lifecycle.js';
 import { evaluateEol } from './evaluator.js';
@@ -59,7 +60,8 @@ export async function scanRepo(deps: OrchestratorDeps): Promise<ScanResult> {
   // 2. Open only files some scanner can read (isScanTarget is a tested superset of
   //    what the scanners accept) and that pass path and size exclusions. Reads run
   //    with bounded concurrency so a large local folder cannot exhaust file handles.
-  const eligible = allFiles.filter(entry => isScanTarget(entry.path) && !shouldExclude(entry.path, entry.size));
+  const isTarget = scanTargetFilter(allFiles.map(entry => entry.path));
+  const eligible = allFiles.filter(entry => isTarget(entry.path) && !shouldExclude(entry.path, entry.size));
   const opened = await mapBounded(eligible, READ_CONCURRENCY, async (entry): Promise<FileEntry | null> => {
     const bytes = await entry.read();
     if (shouldExclude(entry.path, entry.size, bytes)) return null;
@@ -69,11 +71,24 @@ export async function scanRepo(deps: OrchestratorDeps): Promise<ScanResult> {
 
   const files = opened.filter((f): f is FileEntry => f !== null);
 
-  // 3. Scan for artifacts
-  const rawArtifacts = await runAllScanners(files);
+  // 3. Scan. A constraint that admits one release cycle is an artifact; one that
+  //    admits several (">=8.0", "5.7+") is a requirement and is never evaluated.
+  const evidence = await runAllScanners(files);
+  const rawArtifacts: Artifact[] = [];
+  const rawRequirements: Requirement[] = [];
+  for (const item of evidence) {
+    if (isRequirement(item)) rawRequirements.push(item);
+    else rawArtifacts.push(item);
+  }
 
-  // 4. Merge by (ecosystem, product, cycle)
+  // 4. Merge equivalent evidence: artifacts by (ecosystem, product, cycle),
+  //    requirements by (ecosystem, product, constraint).
   const mergedArtifacts = mergeArtifacts(rawArtifacts);
+  // Stable order whatever order the reader listed files in: by product, then constraint.
+  const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+  const requirements = mergeRequirements(rawRequirements).sort(
+    (a, b) => byText(a.product, b.product) || byText(a.constraint, b.constraint),
+  );
 
   // 5. Resolve EOL info, evaluate, and build findings
   const fetchEolInfo = createEolFetcher(httpClient, clock);
@@ -118,5 +133,5 @@ export async function scanRepo(deps: OrchestratorDeps): Promise<ScanResult> {
   // 7. Build hook context
   const hookContext = buildHookContext(findings);
 
-  return { summary, findings, hookContext };
+  return { summary, findings, requirements, hookContext };
 }

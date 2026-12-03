@@ -103,13 +103,31 @@ describe('folderReader', () => {
     const files = [
       local('repo/.nvmrc', '18\n'),
       local('repo/src/app.ts', 'export {};\n'),
-      local('repo/README.md', '# hi'),
+      // CHANGED from 'repo/README.md': a root README is now read for documented requirements.
+      local('repo/docs/README.md', '# hi'),
       local('repo/node_modules/x/package.json', '{}'),
       local('repo/package-lock.json', '{}'),
     ];
     const { reader, name } = folderReader(files);
     expect(name).toBe('repo');
     expect((await reader.list()).map(f => f.path)).toEqual(['.nvmrc', 'src/app.ts']);
+  });
+
+  it('keeps the new formats and project READMEs, at the root and in nested projects', async () => {
+    const files = [
+      local('shop/composer.json', '{}'),
+      local('shop/README.md', '# shop'),
+      local('shop/.php-version', '8.3\n'),
+      local('shop/.tool-versions', 'php 8.3.1\n'),
+      local('shop/api/composer.json', '{}'),
+      local('shop/api/readme.md', '# api'),
+      local('shop/assets/lib/README.md', '# lib'),
+      local('shop/vendor/acme/composer.json', '{}'),
+    ];
+    const { reader } = folderReader(files);
+    expect((await reader.list()).map(f => f.path)).toEqual([
+      '.php-version', '.tool-versions', 'README.md', 'api/composer.json', 'api/readme.md', 'composer.json',
+    ]);
   });
 
   it('reads files lazily: nothing is opened until the scanner asks', async () => {

@@ -34,7 +34,8 @@ describe('demo edition at the recording date', () => {
   });
 
   it.each([
-    ['nodejs:nodejs:18', 'dead', -578, ['.nvmrc:1', 'package.json:5'], '26'],
+    // CHANGED: package.json:5 (engines ">=18") is a minimum, now a requirement, not this finding.
+    ['nodejs:nodejs:18', 'dead', -578, ['.nvmrc:1'], '26'],
     ['python:python:3.11', 'endangered', 336, ['.python-version:1'], '3.15'],
     ['go:go:1.21', 'dead', -838, ['go.mod:3'], '1.27'],
     ['ruby:ruby:3.2', 'dead', -243, ['Gemfile:3'], '4.0'],
@@ -52,6 +53,18 @@ describe('demo edition at the recording date', () => {
     expect(finding?.daysUntilEol).toBe(days);
     expect(where(finding)).toEqual(locations);
     expect(finding?.eolInfo.successor).toBe(successor);
+  });
+
+  it('keeps engines.node ">=18" as a requirement with its evidence, never evaluated', async () => {
+    const { result } = await runDemo(clock);
+    expect(result.requirements).toEqual([
+      {
+        ecosystem: 'nodejs',
+        product: 'nodejs',
+        constraint: '>=18',
+        locations: [{ file: 'package.json', line: 5, raw: '>=18', evidence: 'requirement' }],
+      },
+    ]);
   });
 
   it('reports actions/checkout@v3 as unknown, with no invented date or citation', async () => {

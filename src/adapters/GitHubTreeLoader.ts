@@ -37,7 +37,7 @@ import { mapBounded } from '../core/concurrency.js';
 import { shouldExclude } from '../core/exclusions.js';
 import { parseGitHubUrl, type GitHubRepoRef } from '../core/githubUrl.js';
 import type { FileEntry, FileReader } from '../core/ports.js';
-import { isScanTarget } from '../core/scanTargets.js';
+import { scanTargetFilter } from '../core/scanTargets.js';
 import { readCapped, statusError, type FetchLike, type ReadCappedOptions } from './githubHttp.js';
 
 export interface TreeLoadOptions {
@@ -183,6 +183,17 @@ function selectBlobs(tree: unknown, limits: ArchiveLimits, maxFiles: number): Bl
     throw new ArchiveError('too-many-entries', 'The repository has too many entries.');
   }
 
+  // Project READMEs depend on their siblings, so the filter sees every path first.
+  const isTarget = scanTargetFilter(
+    entries.flatMap(e => {
+      if (!isRecord(e) || e['type'] !== 'blob' || typeof e['path'] !== 'string') return [];
+      try {
+        return [normaliseArchivePath(e['path'])];
+      } catch {
+        return []; // rejected, in order, by the loop below
+      }
+    }),
+  );
   let declaredTotal = 0;
   const selected: Blob[] = [];
   for (const entry of entries) {
@@ -203,7 +214,7 @@ function selectBlobs(tree: unknown, limits: ArchiveLimits, maxFiles: number): Bl
 
     const path = normaliseArchivePath(entry['path']);
     if (path === '' || size > limits.maxFileBytes) continue;
-    if (shouldExclude(path, size) || !isScanTarget(path)) continue;
+    if (shouldExclude(path, size) || !isTarget(path)) continue;
     selected.push({ path, size });
   }
 

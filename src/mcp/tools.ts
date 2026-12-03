@@ -166,6 +166,14 @@ function scanResult(result: ScanResult, label: string): ToolResult {
       summary: result.summary,
       hookContext: result.hookContext,
       findings: sortFindings(result.findings).map(compact),
+      // Minimums and ranges: reported with their evidence, never evaluated.
+      requirements: result.requirements.map(r => ({
+        ecosystem: r.ecosystem,
+        product: r.product,
+        constraint: r.constraint,
+        asWritten: r.asWritten === true,
+        locations: r.locations.map(l => ({ at: `${l.file}:${l.line}`, evidence: l.evidence ?? 'version', raw: l.raw })),
+      })),
     },
   };
 }

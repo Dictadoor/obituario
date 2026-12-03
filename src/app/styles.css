@@ -818,6 +818,97 @@ fieldset:disabled .button {
   text-align: center;
 }
 
+/* A completed scan with nothing past or near its end of life. */
+.notices__verdict {
+  margin: 0 0 1rem;
+  text-align: center;
+  font-style: italic;
+  color: var(--ink);
+}
+
+/* The kind of evidence beside a file and line: requirement, platform target, README. */
+.evidence {
+  font-weight: 400;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+/* Requirements on record: minimums and ranges, set apart from the dated notices. */
+.requirements {
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 3px double var(--ink);
+  color: var(--ink);
+}
+
+.requirements__title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.requirements__intro {
+  margin: 0.25rem 0 0.75rem;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+.requirements__list,
+.requirement__evidence {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.requirement {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.requirement__name {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.15rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.requirement__kind {
+  margin: 0 0 0.25rem;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+.requirement__note {
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.requirement__evidence > li {
+  overflow-wrap: anywhere;
+}
+
+.requirement__evidence code {
+  font-weight: 700;
+}
+
+.requirement__raw {
+  display: block;
+  font-size: 0.9rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .notice {
   height: 100%;
   display: flex;

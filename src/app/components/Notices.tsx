@@ -1,6 +1,6 @@
 import { forwardRef } from 'react';
-import type { EolStatus, Finding } from '../../core/models.js';
-import { sortFindings, STATUS_ORDER } from '../../core/report.js';
+import type { EolStatus, Finding, Location, Requirement } from '../../core/models.js';
+import { scanVerdict, sortFindings, STATUS_ORDER, unconfirmedCount } from '../../core/report.js';
 import {
   countdown,
   describeSource,
@@ -10,6 +10,8 @@ import {
   isUpcoming,
   leadFinding,
   locationHref,
+  requirementId,
+  requirementName,
 } from '../format.js';
 import type { LifecycleTerms, Locale, Messages } from '../i18n.js';
 import type { ScanOutcome, SourceInfo } from '../types.js';
@@ -44,6 +46,8 @@ export const Notices = forwardRef<HTMLHeadingElement, NoticesProps>(function Not
   const sorted = sortFindings(result.findings);
   const lead = leadFinding(sorted);
   const findings = lead === null ? sorted : [lead, ...sorted.filter(f => f !== lead)];
+  const verdict = scanVerdict(result);
+  const unconfirmed = unconfirmedCount(result);
 
   return (
     <section className="notices" aria-labelledby="notices-heading">
@@ -52,7 +56,10 @@ export const Notices = forwardRef<HTMLHeadingElement, NoticesProps>(function Not
           {m.results.heading}
         </h2>
         <p className="notices__source">{describeSource(source, m, locale)}</p>
-        <p className="notices__count">{m.results.examined(result.summary.totalArtifacts)}</p>
+        <p className="notices__count">
+          {m.results.examined(result.summary.totalArtifacts)}
+          {result.requirements.length > 0 && ` · ${m.requirements.count(result.requirements.length)}`}
+        </p>
       </div>
 
       <ul className="tally" aria-label={m.results.summaryLabel}>
@@ -65,12 +72,33 @@ export const Notices = forwardRef<HTMLHeadingElement, NoticesProps>(function Not
         ))}
       </ul>
 
-      {findings.length === 0 ? (
+      {verdict === 'no-end-of-support' && (
+        <p className="notices__verdict">{unconfirmed === 0 ? m.verdict.noEndOfSupport : m.verdict.noEndOfSupportKnown}</p>
+      )}
+      {verdict === 'support-unconfirmed' && (
+        <div className="notices__empty notices__empty--unconfirmed">
+          <p className="notices__empty-title">{m.verdict.unconfirmedTitle}</p>
+          <p>{m.verdict.unconfirmedBody}</p>
+        </div>
+      )}
+      {/* Unknowns are disclosed beside any confirmed result; they never read as supported. */}
+      {(verdict === 'end-of-support' || verdict === 'no-end-of-support') && unconfirmed > 0 && (
+        <p className="notices__verdict notices__verdict--unconfirmed">{m.verdict.unconfirmedSome(unconfirmed)}</p>
+      )}
+
+      {verdict === 'nothing-found' && (
         <div className="notices__empty">
           <p className="notices__empty-title">{m.results.empty}</p>
           <p>{m.results.emptyHint}</p>
         </div>
-      ) : (
+      )}
+      {verdict === 'requirements-only' && (
+        <div className="notices__empty notices__empty--requirements">
+          <p className="notices__empty-title">{m.verdict.requirementsOnlyTitle}</p>
+          <p>{m.verdict.requirementsOnlyBody}</p>
+        </div>
+      )}
+      {findings.length > 0 && (
         <ol className="notices__list">
           {findings.map(finding => (
             <li key={findingId(finding)} className={finding === lead ? 'notices__lead' : undefined}>
@@ -87,6 +115,8 @@ export const Notices = forwardRef<HTMLHeadingElement, NoticesProps>(function Not
           ))}
         </ol>
       )}
+
+      {result.requirements.length > 0 && <Requirements requirements={result.requirements} source={source} m={m} />}
 
       <p className="notices__again">
         <button type="button" className="button" onClick={onReset}>{m.results.again}</button>
@@ -153,6 +183,7 @@ function Notice({ finding, lead, source, m, locale, today, onPlan }: NoticeProps
                 return (
                   <li key={label}>
                     {href === null ? <code>{label}</code> : <a href={href} rel="noopener noreferrer"><code>{label}</code></a>}
+                    {location.evidence !== undefined && <span className="evidence"> · {m.evidence[location.evidence]}</span>}
                   </li>
                 );
               })}
@@ -196,5 +227,56 @@ function Notice({ finding, lead, source, m, locale, today, onPlan }: NoticeProps
         {m.finding.plan}
       </button>
     </article>
+  );
+}
+
+interface RequirementsProps {
+  requirements: readonly Requirement[];
+  source: SourceInfo;
+  m: Messages;
+}
+
+/**
+ * Minimums and ranges, each with its evidence. They are never evaluated, so
+ * they carry no status, countdown or migration plan.
+ */
+function Requirements({ requirements, source, m }: RequirementsProps) {
+  return (
+    <section className="requirements" aria-labelledby="requirements-heading">
+      <h3 id="requirements-heading" className="requirements__title">{m.requirements.heading}</h3>
+      <p className="requirements__intro">{m.requirements.intro}</p>
+      <ul className="requirements__list">
+        {requirements.map((requirement, index) => {
+          const id = `${requirementId(requirement)}-${index}`;
+          return (
+            <li key={id} className="requirement">
+              <h4 id={`${id}-title`} className="requirement__name">{requirementName(requirement, m)}</h4>
+              <p className="requirement__kind">{m.ecosystem[requirement.ecosystem]}</p>
+              {requirement.asWritten === true && <p className="requirement__note">{m.requirements.notInterpreted}</p>}
+              <ul className="requirement__evidence">
+                {requirement.locations.map(location => (
+                  <EvidenceLine key={`${location.file}:${location.line}`} location={location} source={source} m={m} />
+                ))}
+              </ul>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+function EvidenceLine({ location, source, m }: { location: Location; source: SourceInfo; m: Messages }) {
+  const label = `${location.file}:${location.line}`;
+  const href = locationHref(source, location);
+  return (
+    <li>
+      {href === null ? <code>{label}</code> : <a href={href} rel="noopener noreferrer"><code>{label}</code></a>}
+      <span className="evidence"> · {m.evidence[location.evidence ?? 'version']}</span>
+      <span className="requirement__raw">
+        <span className="visually-hidden">{m.requirements.asWritten}: </span>
+        <q>{location.raw}</q>
+      </span>
+    </li>
   );
 }

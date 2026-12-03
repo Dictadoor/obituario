@@ -6,10 +6,15 @@
  * fonts and so on. It is deliberately a superset of what the scanners accept,
  * so it can only cause extra downloads, never a missed declaration. A guard
  * test runs every on-disk fixture through it to catch drift.
+ *
+ * READMEs are the one exception that needs context: only a project README is
+ * read (the root, or a folder with its own composer.json). scanTargetFilter, built
+ * from every path in the source, adds those; readers use it instead of isScanTarget.
  */
 
 import { SCANNABLE_EXTENSIONS } from './scanners/aiModelScanner.js';
 import { isComposeFile } from './scanners/dockerScanner.js';
+import { isProjectReadme, projectDirs } from './scanners/readmeScanner.js';
 
 /** Files recognised by exact name by the version scanners. */
 const EXACT_NAMES = new Set([
@@ -29,6 +34,9 @@ const EXACT_NAMES = new Set([
   'template.yml',
   'serverless.yml',
   'serverless.yaml',
+  'composer.json',
+  '.php-version',
+  '.tool-versions',
 ]);
 
 /** Extensions read by the infrastructure scanners, beyond the AI model source list. */
@@ -49,4 +57,13 @@ export function isScanTarget(path: string): boolean {
   if (INFRA_EXTENSIONS.has(ext)) return true;
   // Includes .github/workflows/*.yml and every source file the AI model scanner reads.
   return SCANNABLE_EXTENSIONS.has(ext) || name === '.env';
+}
+
+/**
+ * The scan-target test for one source, given every path it contains: the
+ * path-only rules plus the project READMEs the README fallback reads.
+ */
+export function scanTargetFilter(paths: Iterable<string>): (path: string) => boolean {
+  const dirs = projectDirs(paths);
+  return path => isScanTarget(path) || isProjectReadme(path, dirs);
 }

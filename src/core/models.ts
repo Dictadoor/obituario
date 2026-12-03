@@ -14,7 +14,19 @@ export type Ecosystem =
   | 'docker'
   | 'github-actions'
   | 'aws-lambda'
-  | 'ai-model';
+  | 'ai-model'
+  | 'php'
+  /** Database servers named as project requirements (MySQL, MariaDB). */
+  | 'database';
+
+/**
+ * What a location says about the version, when it is not a declared version.
+ *   requirement  a constraint the project accepts, such as composer.json require.php
+ *   platform     Composer's config.platform: the version Composer resolves dependencies for
+ *   documented   a clearly labelled requirement in a README
+ * Absent: a declared version (a version file, an image tag, a runtime ID).
+ */
+export type EvidenceKind = 'requirement' | 'platform' | 'documented';
 
 /** A single file + line occurrence of a detected artifact. */
 export interface Location {
@@ -24,6 +36,8 @@ export interface Location {
   line: number;
   /** The raw matched text snippet from the file. */
   raw: string;
+  /** Kind of evidence; absent for a declared version. */
+  evidence?: EvidenceKind;
 }
 
 /** A detected runtime/toolchain artifact with all its source locations. */
@@ -37,6 +51,25 @@ export interface Artifact {
   product: string;
   /** Release cycle, e.g. "20", "3.11", "20.04". */
   cycle: string;
+  locations: Location[];
+}
+
+/**
+ * A version constraint that admits more than one release cycle, such as
+ * ">=8.0" or "5.7+". It states what the project accepts, not what it runs, so
+ * it is reported with its evidence and never evaluated for end of life.
+ */
+export interface Requirement {
+  ecosystem: Ecosystem;
+  /** endoflife.date slug of the product, e.g. "php", "mysql". */
+  product: string;
+  /** The constraint in canonical spelling, e.g. ">=8.0" ("5.7+" becomes ">=5.7"). */
+  constraint: string;
+  /**
+   * True when the wording could not be read with certainty ("PHP 8.0+, 8.2 recommended"):
+   * `constraint` is then the source text as written. Never evaluated either way.
+   */
+  asWritten?: true;
   locations: Location[];
 }
 
@@ -113,6 +146,8 @@ export interface ScanSummary {
 export interface ScanResult {
   summary: ScanSummary;
   findings: Finding[];
+  /** Constraints that admit several release cycles; never evaluated. */
+  requirements: Requirement[];
   /** Compact JSON ≤ 512 chars for IDE PostFileSave hook context. */
   hookContext: string;
 }

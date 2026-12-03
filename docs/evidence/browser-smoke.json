@@ -2,7 +2,7 @@
   "appUrl": "http://localhost:4173/obituario/",
   "repoUrl": "https://github.com/Dictadoor/obituario",
   "browser": "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  "startedAt": "2026-12-03T03:26:52.201Z",
+  "startedAt": "2026-12-03T04:28:35.494Z",
   "checks": [
     {
       "name": "page title",
@@ -62,7 +62,7 @@
     {
       "name": "ZIP with only .github/workflows/ci.yml keeps the workflow path and finds its runner",
       "ok": true,
-      "source": "ZIP archive obituario-workflow-only-24760.zip",
+      "source": "ZIP archive obituario-workflow-only-16996.zip",
       "notices": 2,
       "location": ".github/workflows/ci.yml:5"
     },
@@ -79,13 +79,13 @@
       "archiveUrl": "https://github.com/Dictadoor/obituario/archive/e445536022e2147dcaeee0b5d8317bbfe839d1af.zip",
       "status": 200,
       "bytes": 136751,
-      "notices": 38,
+      "notices": 36,
       "wrapped": [],
       "sample": [
         "tests/fixtures/sample-repo/.github/workflows/ci.yml:10",
-        "tests/fixtures/sample-repo/package.json:5",
         "src/core/scanners/aiModelScanner.ts:16",
-        "tests/contracts/scanner.contract.ts:289"
+        "tests/contracts/scanner.contract.ts:289",
+        "tests/contracts/scanner.contract.ts:293"
       ]
     },
     {
@@ -101,38 +101,138 @@
       "ok": true,
       "archiveUrl": "https://github.com/Dictadoor/obituario/archive/refs/heads/main.zip",
       "status": 200,
-      "bytes": 701699,
+      "bytes": 35476004,
       "asked": "Is this folder part of your repository?\n\nEvery file in this ZIP is inside one folder, “obituario-main/”. GitHub’s Download ZIP adds a folder like this, but it can also be a real folder of your repository. Choose how to read the paths.\n\nGitHub download folder: remove it\nPart of my repository: keep it",
       "wrapped": [],
       "sample": [
         "tests/fixtures/sample-repo/.github/workflows/ci.yml:10",
-        "tests/fixtures/sample-repo/package.json:5",
         "docs/evidence/mcp-smoke.json:32",
-        "docs/evidence/mcp-smoke.json:41"
+        "docs/evidence/mcp-smoke.json:41",
+        "docs/evidence/mcp-smoke.json:283"
       ]
     },
     {
-      "name": "docker/getting-started@2fc666a: Node.js 18 at Dockerfile:8, linked to that line at that commit",
+      "name": "docker/getting-started@2fc666a: Node.js 18 at Dockerfile:8, linked to that line at that commit, unknowns disclosed",
       "ok": true,
       "link": "http://localhost:4173/obituario/?repo=docker/getting-started/tree/2fc666a7bcdcf7b80624926413bdc2013849e728",
-      "source": "github.com/docker/getting-started at commit 2fc666a, 21 files read",
+      "source": "github.com/docker/getting-started at commit 2fc666a, 22 files read",
       "location": "Dockerfile:8",
       "href": "https://github.com/docker/getting-started/blob/2fc666a7bcdcf7b80624926413bdc2013849e728/Dockerfile#L8",
       "status": "✝ DECEASED",
       "countdown": "Died 582 days ago",
+      "unknown": 3,
+      "verdicts": [
+        "Support status could not be confirmed for 3 versions: no lifecycle data was found. They are marked Unknown."
+      ],
       "notices": 5
+    },
+    {
+      "name": "evilnapsis/bookmedik@715799d: PHP 8.0+, MySQL 5.7+ and MariaDB 10.2+ as documented README requirements, never notices",
+      "ok": true,
+      "en-US": {
+        "verdict": [
+          "Only version requirements were found"
+        ],
+        "source": "github.com/evilnapsis/bookmedik at commit 715799d, 28 files read",
+        "count": "0 declarations examined · 3 requirements on record",
+        "notices": 0,
+        "requirements": [
+          {
+            "name": "MariaDB 10.2 or later",
+            "kind": "Database server",
+            "evidence": [
+              {
+                "at": "README.md:35",
+                "href": "https://github.com/evilnapsis/bookmedik/blob/715799d6226d6083b4b66a6bcd938c6cf8460345/README.md#L35",
+                "label": "Documented requirement",
+                "raw": "3. **Base de Datos**: MySQL 5.7+ / MariaDB 10.2+."
+              }
+            ]
+          },
+          {
+            "name": "MySQL 5.7 or later",
+            "kind": "Database server",
+            "evidence": [
+              {
+                "at": "README.md:35",
+                "href": "https://github.com/evilnapsis/bookmedik/blob/715799d6226d6083b4b66a6bcd938c6cf8460345/README.md#L35",
+                "label": "Documented requirement",
+                "raw": "3. **Base de Datos**: MySQL 5.7+ / MariaDB 10.2+."
+              }
+            ]
+          },
+          {
+            "name": "PHP 8.0 or later",
+            "kind": "PHP runtime",
+            "evidence": [
+              {
+                "at": "README.md:34",
+                "href": "https://github.com/evilnapsis/bookmedik/blob/715799d6226d6083b4b66a6bcd938c6cf8460345/README.md#L34",
+                "label": "Documented requirement",
+                "raw": "2. **Versión de PHP**: PHP 8.0 o superior (extensiones `pdo_mysql`, `mbstring`, `json`)."
+              }
+            ]
+          }
+        ]
+      },
+      "es-ES": {
+        "verdict": [
+          "Solo encontramos requisitos de versión"
+        ],
+        "source": "github.com/evilnapsis/bookmedik en el commit 715799d, 28 archivos leídos",
+        "count": "0 declaraciones examinadas · 3 requisitos registrados",
+        "notices": 0,
+        "requirements": [
+          {
+            "name": "MariaDB 10.2 o posterior",
+            "kind": "Servidor de base de datos",
+            "evidence": [
+              {
+                "at": "README.md:35",
+                "href": "https://github.com/evilnapsis/bookmedik/blob/715799d6226d6083b4b66a6bcd938c6cf8460345/README.md#L35",
+                "label": "Requisito documentado",
+                "raw": "3. **Base de Datos**: MySQL 5.7+ / MariaDB 10.2+."
+              }
+            ]
+          },
+          {
+            "name": "MySQL 5.7 o posterior",
+            "kind": "Servidor de base de datos",
+            "evidence": [
+              {
+                "at": "README.md:35",
+                "href": "https://github.com/evilnapsis/bookmedik/blob/715799d6226d6083b4b66a6bcd938c6cf8460345/README.md#L35",
+                "label": "Requisito documentado",
+                "raw": "3. **Base de Datos**: MySQL 5.7+ / MariaDB 10.2+."
+              }
+            ]
+          },
+          {
+            "name": "PHP 8.0 o posterior",
+            "kind": "Entorno PHP",
+            "evidence": [
+              {
+                "at": "README.md:34",
+                "href": "https://github.com/evilnapsis/bookmedik/blob/715799d6226d6083b4b66a6bcd938c6cf8460345/README.md#L34",
+                "label": "Requisito documentado",
+                "raw": "2. **Versión de PHP**: PHP 8.0 o superior (extensiones `pdo_mysql`, `mbstring`, `json`)."
+              }
+            ]
+          }
+        ]
+      }
     },
     {
       "name": "Patitas Vet: no evaluable versions, with the empty state in English and Spanish",
       "ok": true,
       "en-US": {
         "empty": "We found no versions Obituario can evaluate in the scanned files.",
-        "source": "github.com/Dictadoor/veterinaria-patitas-vet at commit ac8c8ee, 5 files read",
+        "source": "github.com/Dictadoor/veterinaria-patitas-vet at commit ac8c8ee, 6 files read",
         "notices": 0
       },
       "es-ES": {
         "empty": "No encontramos versiones que Obituario pueda evaluar en los archivos analizados.",
-        "source": "github.com/Dictadoor/veterinaria-patitas-vet en el commit ac8c8ee, 5 archivos leídos",
+        "source": "github.com/Dictadoor/veterinaria-patitas-vet en el commit ac8c8ee, 6 archivos leídos",
         "notices": 0
       }
     },
@@ -156,32 +256,32 @@
       "name": "?repo= deep link scans the repository without any click",
       "ok": true,
       "deepLink": "http://localhost:4173/obituario/?repo=Dictadoor/obituario",
-      "elapsedMs": 8698,
-      "source": "github.com/Dictadoor/obituario at commit 6c54d3b, 108 files read",
+      "elapsedMs": 7786,
+      "source": "github.com/Dictadoor/obituario at commit ba9c32d, 113 files read",
       "field": "https://github.com/Dictadoor/obituario",
       "url": "http://localhost:4173/obituario/?repo=Dictadoor/obituario"
     },
     {
       "name": "GitHub scan completed in the browser",
       "ok": true,
-      "elapsedMs": 5579,
+      "elapsedMs": 5451,
       "alertText": null,
-      "sourceText": "github.com/Dictadoor/obituario at commit 6c54d3b, 108 files read",
-      "notices": 38
+      "sourceText": "github.com/Dictadoor/obituario at commit ba9c32d, 113 files read",
+      "notices": 36
     },
     {
       "name": "line links are pinned to a commit SHA",
       "ok": true,
-      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/6c54d3b91fc7b35b02f29ee8675dcc3ebe8dcd85/tests/fixtures/sample-repo/.github/workflows/ci.yml#L10"
+      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/ba9c32d2122e273535eb65bc5bbf9931ee5d0fb0/tests/fixtures/sample-repo/.github/workflows/ci.yml#L10"
     },
     {
       "name": "contacted api.github.com, raw.githubusercontent.com and endoflife.date",
       "ok": true,
       "hostCounts": {
         "api.github.com": 3,
-        "endoflife.date": 25,
+        "endoflife.date": 23,
         "localhost:4173": 11,
-        "raw.githubusercontent.com": 108
+        "raw.githubusercontent.com": 113
       }
     },
     {
@@ -215,6 +315,6 @@
     }
   ],
   "browserVersion": "158.0.8127.89",
-  "finishedAt": "2026-12-03T03:27:51.787Z",
+  "finishedAt": "2026-12-03T04:29:44.651Z",
   "passed": true
 }

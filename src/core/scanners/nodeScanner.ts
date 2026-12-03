@@ -1,56 +1,56 @@
 /**
  * Node.js version scanner.
- * Detects: .nvmrc, .node-version, package.json#engines.node
+ * Detects:
+ *   .nvmrc, .node-version     a declared version ("20.11.1"); aliases such as "lts/iron" are skipped
+ *   package.json volta.node   the version Volta pins
+ *   package.json engines.node a requirement: a single cycle ("^20", "20.x") is looked up,
+ *                             a range (">=18") is kept as a requirement and never evaluated
  *
  * Product slug: "nodejs" — the endoflife.date slug for Node.js.
  * This is distinct from the Docker Hub image name "node" used by dockerScanner.
  */
 
 import type { FileEntry } from '../ports.js';
-import type { Artifact, Location } from '../models.js';
+import type { Artifact, Requirement } from '../models.js';
+import { jsonKeyLine } from '../jsonLines.js';
+import { fromConstraint, fromVersionFile } from '../versionConstraint.js';
 
 const DECODER = new TextDecoder();
 
-/** Strips semver range operators and returns a bare major cycle string. */
-function normaliseCycle(raw: string): string {
-  // Remove leading ^~>=<v and whitespace
-  const stripped = raw.replace(/^[>=<^~v\s]+/, '').trim();
-  // Drop pre-release / build metadata suffixes
-  const bare = stripped.split(/[-+]/)[0] ?? stripped;
-  // Reduce to major only (e.g. "20.11.1" → "20", "18.x" → "18")
-  const parts = bare.split('.');
-  return parts[0] ?? bare;
+/** First line that is neither empty nor a comment, with its 1-based number. */
+export function firstValueLine(text: string): { value: string; line: number } | null {
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const value = (lines[i] ?? '').replace(/#.*$/, '').trim();
+    if (value !== '') return { value, line: i + 1 };
+  }
+  return null;
 }
 
-export async function nodeScanner(files: FileEntry[]): Promise<Artifact[]> {
-  const artifacts: Artifact[] = [];
+/** A nested string field of parsed JSON, or undefined. */
+function stringAt(root: unknown, path: readonly string[]): string | undefined {
+  let node: unknown = root;
+  for (const key of path) {
+    if (typeof node !== 'object' || node === null || Array.isArray(node)) return undefined;
+    node = (node as Record<string, unknown>)[key];
+  }
+  return typeof node === 'string' ? node : undefined;
+}
+
+export async function nodeScanner(files: FileEntry[]): Promise<Array<Artifact | Requirement>> {
+  const found: Array<Artifact | Requirement> = [];
 
   for (const file of files) {
     const name = file.path.split('/').pop() ?? '';
 
-    // .nvmrc or .node-version: single line, e.g. "20.11.1" or "lts/iron"
     if (name === '.nvmrc' || name === '.node-version') {
-      // Use OS-agnostic line splitting: split on \r\n or \n, take first non-empty line
-      const raw = DECODER.decode(await file.read());
-      const firstLine = raw.split(/\r?\n/)[0]?.trim() ?? '';
-
-      // Skip LTS alias lines — no specific version to look up
-      if (!firstLine.startsWith('lts/') && firstLine.length > 0) {
-        const cycle = normaliseCycle(firstLine);
-        if (cycle) {
-          const loc: Location = { file: file.path, line: 1, raw: firstLine };
-          artifacts.push({
-            ecosystem: 'nodejs',
-            product: 'nodejs',  // endoflife.date slug
-            cycle,
-            locations: [loc],
-          });
-        }
-      }
+      const first = firstValueLine(DECODER.decode(await file.read()));
+      if (first === null) continue;
+      const evidence = fromVersionFile('nodejs', 'nodejs', first.value, { file: file.path, line: first.line, raw: first.value });
+      if (evidence !== null) found.push(evidence);
       continue;
     }
 
-    // package.json – engines.node
     if (name === 'package.json') {
       const raw = DECODER.decode(await file.read());
       let pkg: unknown;
@@ -60,37 +60,20 @@ export async function nodeScanner(files: FileEntry[]): Promise<Artifact[]> {
         continue;
       }
 
-      // Guard: pkg must be a plain object
-      if (typeof pkg !== 'object' || pkg === null || Array.isArray(pkg)) continue;
+      const engine = stringAt(pkg, ['engines', 'node']);
+      if (engine !== undefined && engine.trim() !== '') {
+        const line = jsonKeyLine(raw, ['engines', 'node']) ?? 1;
+        found.push(fromConstraint('nodejs', 'nodejs', engine, { file: file.path, line, raw: engine, evidence: 'requirement' }));
+      }
 
-      const pkgObj = pkg as Record<string, unknown>;
-      const enginesField = pkgObj['engines'];
-
-      // engines field present but not an object (e.g. null, string) — skip safely
-      if (enginesField === null || enginesField === undefined) continue;
-      if (typeof enginesField !== 'object' || Array.isArray(enginesField)) continue;
-
-      const engines = enginesField as Record<string, unknown>;
-      const nodeRange = engines['node'];
-      if (typeof nodeRange !== 'string') continue;
-
-      const cycle = normaliseCycle(nodeRange);
-      if (!cycle) continue;
-
-      // Locate the "node" key in the raw text for a correct line number
-      const lines = raw.split(/\r?\n/);
-      const lineIdx = lines.findIndex(l => /"node"\s*:/.test(l));
-      const lineNum = lineIdx >= 0 ? lineIdx + 1 : 1;
-
-      const loc: Location = { file: file.path, line: lineNum, raw: nodeRange };
-      artifacts.push({
-        ecosystem: 'nodejs',
-        product: 'nodejs',  // endoflife.date slug
-        cycle,
-        locations: [loc],
-      });
+      const volta = stringAt(pkg, ['volta', 'node']);
+      if (volta !== undefined) {
+        const line = jsonKeyLine(raw, ['volta', 'node']) ?? 1;
+        const evidence = fromVersionFile('nodejs', 'nodejs', volta.trim(), { file: file.path, line, raw: volta });
+        if (evidence !== null) found.push(evidence);
+      }
     }
   }
 
-  return artifacts;
+  return found;
 }

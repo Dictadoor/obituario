@@ -38,12 +38,20 @@ import { actionsScanner } from '../../src/core/scanners/actionsScanner.js';
 import { lambdaScanner } from '../../src/core/scanners/lambdaScanner.js';
 import { aiModelScanner } from '../../src/core/scanners/aiModelScanner.js';
 
-import type { Artifact, Finding, EolInfo, EolStatus } from '../../src/core/models.js';
+import type { Artifact, Finding, EolInfo, EolStatus, Requirement } from '../../src/core/models.js';
+import { isRequirement } from '../../src/core/versionConstraint.js';
 import type { FileEntry, HttpClient } from '../../src/core/ports.js';
 
 // ─── helpers ────────────────────────────────────────────────────────────────
 
 const enc = new TextEncoder();
+
+/** Scanner output that must be versions with one cycle each, never requirements. */
+async function artifactsOnly(found: Promise<Array<Artifact | Requirement>>): Promise<Artifact[]> {
+  const list = await found;
+  for (const item of list) expect(isRequirement(item), 'expected a single-cycle artifact').toBe(false);
+  return list as Artifact[];
+}
 
 function textEntry(path: string, content: string): FileEntry {
   const bytes = enc.encode(content);
@@ -795,7 +803,7 @@ describe('readHookFilePath', () => {
 describe('nodeScanner', () => {
   it('detects version from .nvmrc – product is now "nodejs" (endoflife.date slug)', async () => {
     const files = [textEntry('.nvmrc', '18.20.0\n')];
-    const artifacts = await nodeScanner(files);
+    const artifacts = await artifactsOnly(nodeScanner(files));
     expect(artifacts).toHaveLength(1);
     expect(artifacts[0]?.ecosystem).toBe('nodejs');
     // CHANGED from "node": product is now the endoflife.date slug "nodejs"
@@ -808,13 +816,13 @@ describe('nodeScanner', () => {
     // Old code split on literal '\n' in template strings, which could miss \r\n
     const bytes = enc.encode('20.11.0\r\n');
     const file: FileEntry = { path: '.nvmrc', size: bytes.length, read: async () => bytes };
-    const [a] = await nodeScanner([file]);
+    const [a] = await artifactsOnly(nodeScanner([file]));
     expect(a?.cycle).toBe('20');
   });
 
   it('detects version from .node-version', async () => {
     const files = [textEntry('.node-version', '20.11.0')];
-    const [a] = await nodeScanner(files);
+    const [a] = await artifactsOnly(nodeScanner(files));
     expect(a?.cycle).toBe('20');
     expect(a?.product).toBe('nodejs');
   });
@@ -823,20 +831,24 @@ describe('nodeScanner', () => {
     expect(await nodeScanner([textEntry('.nvmrc', 'lts/iron')])).toHaveLength(0);
   });
 
-  it('detects engines.node in package.json with correct line number', async () => {
+  it('keeps a minimum in engines.node as a requirement, with its line number', async () => {
+    // CHANGED: ">=16.0.0" used to become nodejs cycle 16 and be marked dead. A minimum is not
+    // the installed version, so it now stays a requirement and is never evaluated.
     const content = JSON.stringify({ name: 'my-app', engines: { node: '>=16.0.0' } }, null, 2);
     const lines = content.split('\n');
     const expectedLine = lines.findIndex(l => /"node"\s*:/.test(l)) + 1;
     const [a] = await nodeScanner([textEntry('package.json', content)]);
-    expect(a?.cycle).toBe('16');
-    expect(a?.locations[0]?.line).toBe(expectedLine);
-    expect(a?.product).toBe('nodejs');
+    expect(a !== undefined && isRequirement(a)).toBe(true);
+    expect(a).toMatchObject({ ecosystem: 'nodejs', product: 'nodejs', constraint: '>=16.0.0' });
+    expect(a?.locations[0]).toEqual({ file: 'package.json', line: expectedLine, raw: '>=16.0.0', evidence: 'requirement' });
   });
 
-  it('strips semver range prefix from engines.node', async () => {
+  it('looks up engines.node when the range admits one major cycle', async () => {
     const pkg = JSON.stringify({ engines: { node: '^20.0.0' } }, null, 2);
-    const [a] = await nodeScanner([textEntry('package.json', pkg)]);
+    const [a] = await artifactsOnly(nodeScanner([textEntry('package.json', pkg)]));
     expect(a?.cycle).toBe('20');
+    // CHANGED: the location now says the version came from a requirement.
+    expect(a?.locations[0]?.evidence).toBe('requirement');
   });
 
   it('ignores package.json without engines', async () => {
@@ -858,7 +870,7 @@ describe('nodeScanner', () => {
 
 describe('pythonScanner', () => {
   it('detects from .python-version', async () => {
-    const [a] = await pythonScanner([textEntry('.python-version', '3.11.4\n')]);
+    const [a] = await artifactsOnly(pythonScanner([textEntry('.python-version', '3.11.4\n')]));
     expect(a?.ecosystem).toBe('python');
     expect(a?.cycle).toBe('3.11');
     expect(a?.locations[0]?.line).toBe(1);
@@ -866,20 +878,27 @@ describe('pythonScanner', () => {
 
   it('detects from Pipfile python_version on correct line', async () => {
     const content = '[source]\nurl = "https://pypi.org/simple"\n[requires]\npython_version = "3.10"\n';
-    const [a] = await pythonScanner([textEntry('Pipfile', content)]);
+    const [a] = await artifactsOnly(pythonScanner([textEntry('Pipfile', content)]));
     expect(a?.cycle).toBe('3.10');
     expect(a?.locations[0]?.line).toBe(4);
   });
 
-  it('detects from pyproject.toml requires-python', async () => {
+  it('keeps a pyproject.toml requires-python minimum as a requirement', async () => {
+    // CHANGED: ">=3.11" used to become python cycle 3.11. A minimum is not the installed
+    // version, so it now stays a requirement, on the same line, and is never evaluated.
     const content = '[build-system]\n[project]\nrequires-python = ">=3.11"\n';
     const [a] = await pythonScanner([textEntry('pyproject.toml', content)]);
+    expect(a).toMatchObject({ product: 'python', constraint: '>=3.11' });
+    expect(a?.locations[0]).toMatchObject({ line: 3, evidence: 'requirement' });
+  });
+
+  it('looks up requires-python when it admits one cycle', async () => {
+    const [a] = await artifactsOnly(pythonScanner([textEntry('pyproject.toml', 'requires-python = "==3.11.*"\n')]));
     expect(a?.cycle).toBe('3.11');
-    expect(a?.locations[0]?.line).toBe(3);
   });
 
   it('detects from runtime.txt Heroku style', async () => {
-    const [a] = await pythonScanner([textEntry('runtime.txt', 'python-3.9.18\n')]);
+    const [a] = await artifactsOnly(pythonScanner([textEntry('runtime.txt', 'python-3.9.18\n')]));
     expect(a?.cycle).toBe('3.9');
     expect(a?.locations[0]?.line).toBe(1);
   });

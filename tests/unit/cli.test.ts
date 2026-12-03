@@ -171,7 +171,8 @@ describe('obituario CLI – GitHub', () => {
 describe('renderText', () => {
   it('says so when nothing was found', () => {
     const text = renderText(
-      { findings: [], hookContext: '', summary: { scannedAt: '2026-11-29T00:00:00.000Z', totalArtifacts: 0, byStatus: { dead: 0, critical: 0, endangered: 0, alive: 0, unknown: 0 } } },
+      // CHANGED: ScanResult now carries requirements (ranges that are never evaluated).
+      { findings: [], requirements: [], hookContext: '', summary: { scannedAt: '2026-11-29T00:00:00.000Z', totalArtifacts: 0, byStatus: { dead: 0, critical: 0, endangered: 0, alive: 0, unknown: 0 } } },
       'empty',
     );
     expect(text).toContain('0 declarations');
@@ -183,6 +184,7 @@ describe('renderText', () => {
     const text = renderText(
       {
         hookContext: '',
+        requirements: [], // CHANGED: new ScanResult field
         summary: { scannedAt: '2026-11-29T00:00:00.000Z', totalArtifacts: 3, byStatus: { dead: 1, critical: 0, endangered: 1, alive: 1, unknown: 0 } },
         findings: [
           { ...base, status: 'endangered', daysUntilEol: 100, eolInfo: { eolDate: '2027-03-09', supportDate: '2026-01-01', successor: '26' } },

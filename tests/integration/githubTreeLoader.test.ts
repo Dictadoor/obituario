@@ -46,7 +46,9 @@ const CONTENT: Record<string, string> = {
   'go.mod': 'module example.com/app\n\ngo 1.21\n',
   'src/model.ts': 'export const model = "text-davinci-003";\n',
   'template.yaml': 'Resources:\n  Fn:\n    Properties:\n      Runtime: nodejs18.x\n',
-  'README.md': '# not scanned\n',
+  // CHANGED from 'README.md': a root README is now read for documented requirements;
+  // a README in a folder without composer.json is still never fetched.
+  'docs/README.md': '# not scanned\n',
   'docs/logo.png': 'PNG-BYTES',
   'node_modules/dep/index.js': 'module.exports = {};',
   'package-lock.json': '{"lockfileVersion":3}',
@@ -228,7 +230,7 @@ describe('loadGitHubTree – file selection and paths', () => {
 
     expect(paths).toEqual(['.nvmrc', 'go.mod', 'src/model.ts', 'template.yaml']);
     expect(loaded.files).toBe(4);
-    // README, images, node_modules, lockfiles, submodules, directories and symlinks are never fetched.
+    // A README outside the root and project folders, images, node_modules, lockfiles, submodules, directories and symlinks are never fetched.
     const fetched = rawCalls(calls).map(c => c.url.slice(c.url.indexOf(SHA) + SHA.length + 1));
     expect(fetched.sort()).toEqual(paths);
   });
@@ -285,7 +287,8 @@ describe('loadGitHubTree – file selection and paths', () => {
 
   it('returns an empty reader for a repository with no scannable files', async () => {
     const repo = standardRepo();
-    repo.tree = [blob('README.md', '# hi\n')];
+    // CHANGED from 'README.md', which is now read at the root (documented requirements).
+    repo.tree = [blob('docs/README.md', '# hi\n')];
     const { fetch, calls } = fakeGitHub(repo);
     const loaded = await loadGitHubTree('https://github.com/octo/hello', { fetch });
     expect(await loaded.reader.list()).toEqual([]);
@@ -690,5 +693,46 @@ describe('loadGitHubTree – end to end with scanRepo', () => {
     expect(lambda?.status).toBe('dead');
     expect(lambda?.eolInfo.sourceUrl).toBe('https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html');
     expect(result.findings.find(f => f.artifact.product === 'openai')?.status).toBe('dead');
+  });
+});
+
+describe('loadGitHubTree – PHP, version files and project READMEs', () => {
+  it('fetches composer.json, .php-version, .tool-versions and only project READMEs, then reports their evidence', async () => {
+    const files: Record<string, string> = {
+      'composer.json': '{\n  "require": {\n    "php": ">=8.0"\n  }\n}\n',
+      'README.md': '## Requisitos\n- PHP 8.0 o superior\n- MySQL 5.7+\n',
+      '.php-version': '8.3.14\n',
+      'tools/.tool-versions': 'nodejs 18.20.4\n',
+      'admin/composer.json': '{"config":{"platform":{"php":"8.1.2"}}}',
+      'admin/README.md': 'Requires MariaDB 10.6 or later.\n',
+      'assets/lib/README.md': 'Requires PHP 5.3.\n',
+      'vendor/acme/README.md': 'Requires PHP 5.3.\n',
+    };
+    const repo: FakeRepo = {
+      defaultBranch: 'main',
+      refs: { main: SHA },
+      tree: Object.entries(files).map(([path, text]) => blob(path, text)),
+      files: Object.fromEntries(Object.entries(files).map(([path, text]) => [`${SHA}/${path}`, text])),
+    };
+    const { fetch, calls } = fakeGitHub(repo);
+    const loaded = await loadGitHubTree('https://github.com/octo/hello', { fetch });
+    const fetched = rawCalls(calls).map(c => c.url.slice(c.url.indexOf(SHA) + SHA.length + 1)).sort();
+    expect(fetched).toEqual(['.php-version', 'README.md', 'admin/README.md', 'admin/composer.json', 'composer.json', 'tools/.tool-versions']);
+
+    const http: HttpClient = { get: async () => ({ ok: false, status: 404, json: async () => ({}) }) };
+    const clock: Clock = { now: () => new Date('2026-12-03T00:00:00Z') };
+    const result = await scanRepo({ fileReader: loaded.reader, httpClient: http, clock });
+    const at = (locations: Array<{ file: string; line: number; evidence?: string }>) =>
+      locations.map(l => `${l.file}:${l.line}:${l.evidence ?? 'version'}`);
+    expect(result.findings.map(f => [f.artifact.product, f.artifact.cycle, at(f.artifact.locations)])).toEqual([
+      ['php', '8.3', ['.php-version:1:version']],
+      ['php', '8.1', ['admin/composer.json:1:platform']],
+      ['nodejs', '18', ['tools/.tool-versions:1:version']],
+    ]);
+    expect(result.requirements.map(r => [r.product, r.constraint, at(r.locations)])).toEqual([
+      ['mariadb', '>=10.6', ['admin/README.md:1:documented']],
+      ['mysql', '>=5.7', ['README.md:3:documented']],
+      ['php', '>=8.0', ['composer.json:3:requirement', 'README.md:2:documented']],
+    ]);
   });
 });

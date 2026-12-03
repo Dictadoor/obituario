@@ -256,12 +256,74 @@ try {
     const href = found ? await node.locator('.notice__locations a').first().getAttribute('href') : null;
     const status = found ? await node.locator('.notice__status').innerText() : null;
     const countdown = found ? await node.locator('.notice__countdown').innerText() : null;
+    // Its GitHub Actions pins have no lifecycle data: they must be disclosed, never read as supported.
+    const verdicts = outcome === 'notices' ? await page.locator('.notices__verdict').allInnerTexts() : [];
+    const unknown = outcome === 'notices' ? await page.locator('article.status--unknown').count() : null;
     await page.screenshot({ path: 'docs/evidence/docker-tutorial-1280.png' });
-    check('docker/getting-started@2fc666a: Node.js 18 at Dockerfile:8, linked to that line at that commit',
-      found && location === 'Dockerfile:8' && href === `https://github.com/docker/getting-started/blob/${sha}/Dockerfile#L8` && source.includes('at commit 2fc666a'), {
-        link, source, location, href, status, countdown, notices: await page.getByRole('article').count(),
+    check('docker/getting-started@2fc666a: Node.js 18 at Dockerfile:8, linked to that line at that commit, unknowns disclosed',
+      found && location === 'Dockerfile:8' && href === `https://github.com/docker/getting-started/blob/${sha}/Dockerfile#L8` && source.includes('at commit 2fc666a') &&
+      status?.includes('DECEASED') && unknown !== null && unknown > 0 &&
+      JSON.stringify(verdicts) === JSON.stringify([`Support status could not be confirmed for ${unknown} versions: no lifecycle data was found. They are marked Unknown.`]), {
+        link, source, location, href, status, countdown, unknown, verdicts, notices: await page.getByRole('article').count(),
       });
     await page.close();
+  }
+
+  // ── Requirements: evilnapsis/bookmedik states PHP and its database only in its README ──
+  {
+    // At this commit composer.json has no require.php; README.md lines 34–35, under
+    // "## 🛠 Requisitos e Instalación", say "PHP 8.0 o superior" and
+    // "MySQL 5.7+ / MariaDB 10.2+". Both are minimums: requirements, never notices.
+    const sha = '715799d6226d6083b4b66a6bcd938c6cf8460345';
+    const results = {};
+    for (const locale of ['en-US', 'es-ES']) {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale });
+      await page.goto(`${appUrl}?repo=evilnapsis/bookmedik/tree/${sha}`, { waitUntil: 'domcontentloaded' });
+      const outcome = await Promise.race([
+        page.locator('.notices').waitFor({ timeout: 120000 }).then(() => 'notices'),
+        page.getByRole('alert').waitFor({ timeout: 120000 }).then(() => 'alert'),
+      ]);
+      if (outcome !== 'notices') {
+        results[locale] = { alert: await page.getByRole('alert').innerText() };
+        await page.close();
+        continue;
+      }
+      results[locale] = {
+        verdict: await page.locator('.notices__empty-title').allInnerTexts(),
+        source: await page.locator('.notices__source').innerText(),
+        count: await page.locator('.notices__count').innerText(),
+        notices: await page.getByRole('article').count(),
+        requirements: await page.locator('.requirement').evaluateAll(items => items.map(item => ({
+          name: item.querySelector('.requirement__name')?.textContent ?? '',
+          kind: item.querySelector('.requirement__kind')?.textContent ?? '',
+          evidence: [...item.querySelectorAll('.requirement__evidence > li')].map(li => ({
+            at: li.querySelector('code')?.textContent ?? '',
+            href: li.querySelector('a')?.getAttribute('href') ?? null,
+            label: (li.querySelector('.evidence')?.textContent ?? '').replace(/^\s*·\s*/, ''),
+            raw: li.querySelector('q')?.textContent ?? '',
+          })),
+        }))),
+      };
+      if (locale === 'en-US') await page.screenshot({ path: 'docs/evidence/bookmedik-requirements-1280.png', fullPage: true });
+      await page.close();
+    }
+    const en = results['en-US'];
+    const es = results['es-ES'];
+    const line = n => `https://github.com/evilnapsis/bookmedik/blob/${sha}/README.md#L${n}`;
+    const shape = r => r?.requirements?.map(q => [q.name, q.evidence.map(e => `${e.at} ${e.label} ${e.href}`).join(' ; ')]);
+    check('evilnapsis/bookmedik@715799d: PHP 8.0+, MySQL 5.7+ and MariaDB 10.2+ as documented README requirements, never notices',
+      en?.notices === 0 &&
+      JSON.stringify(en?.verdict) === JSON.stringify(['Only version requirements were found']) &&
+      JSON.stringify(shape(en)) === JSON.stringify([
+        ['MariaDB 10.2 or later', `README.md:35 Documented requirement ${line(35)}`],
+        ['MySQL 5.7 or later', `README.md:35 Documented requirement ${line(35)}`],
+        ['PHP 8.0 or later', `README.md:34 Documented requirement ${line(34)}`],
+      ]) &&
+      en.requirements[2].evidence[0].raw.includes('PHP 8.0 o superior') &&
+      en.source.includes('at commit 715799d') &&
+      JSON.stringify(es?.verdict) === JSON.stringify(['Solo encontramos requisitos de versión']) &&
+      JSON.stringify(es?.requirements?.map(q => q.name)) === JSON.stringify(['MariaDB 10.2 o posterior', 'MySQL 5.7 o posterior', 'PHP 8.0 o posterior']),
+      results);
   }
 
   // ── Copy review: a real repository with no evaluable versions shows the empty state ──
