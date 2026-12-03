@@ -41,6 +41,17 @@ export function storeLocale(storage: Pick<Storage, 'setItem'> | undefined, local
   }
 }
 
+/** Labels for one product's lifecycle dates, where the generic ones would mislead. */
+export interface LifecycleTerms {
+  eol: string;
+  eolEnded: string;
+  supportUntil: string;
+  supportEnded: string;
+  extendedUntil: string;
+  /** One sentence saying what the countdown measures, citing the source host. */
+  basis: (host: string) => string;
+}
+
 const enPlural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 const esPlural = enPlural;
 
@@ -52,11 +63,11 @@ const en = {
   languageLabel: 'Language',
   languageNames: { en: 'English', es: 'Español' } satisfies Record<Locale, string>,
   form: {
-    heading: 'Bring a repository to the reading',
+    heading: 'Bring a repository to the press',
     githubLabel: 'Public GitHub repository',
     githubPlaceholder: 'https://github.com/owner/repo',
     githubHint: 'Public repositories only. Files are read from GitHub at one fixed commit, without any token.',
-    githubSubmit: 'Read the omens',
+    githubSubmit: 'Print edition',
     localHeading: 'Or read from this computer',
     zipLabel: 'ZIP archive',
     folderLabel: 'Folder',
@@ -90,8 +101,10 @@ const en = {
   results: {
     heading: 'Notices',
     examined: (n: number) => `${enPlural(n, 'declaration', 'declarations')} examined`,
-    empty: 'No runtime, image, workflow or model declarations were found.',
+    empty: 'We found no versions Obituario can evaluate in the scanned files.',
+    emptyHint: 'Obituario reads version declarations such as .nvmrc, the engines field in package.json, Dockerfiles, Compose files, GitHub Actions workflows, AWS Lambda templates and AI model IDs. A project without them has nothing to count down.',
     again: 'Read another repository',
+    leadKicker: 'Next end of life',
     summaryLabel: 'Notices by status',
   },
   countdown: {
@@ -106,6 +119,7 @@ const en = {
     eol: 'End of life',
     supportUntil: 'Active support until',
     supportEnded: 'Active support ended',
+    extendedUntil: 'Extended support until',
     declaredAt: 'Declared at',
     source: 'Source',
     plan: 'Read the migration plan',
@@ -122,6 +136,27 @@ const en = {
     downloadFailed: 'Download failed; use Copy as Markdown instead',
     close: 'Close',
   },
+  press: {
+    idleTitle: 'The press is inked and waiting',
+    idleBody: 'Give it a public GitHub repository, a ZIP or a folder, or print the demo edition. Each notice gives its countdown, the exact file and line, its source and a migration plan.',
+  },
+  /**
+   * Products whose endoflife.date dates mean something narrower than the
+   * generic labels. Ubuntu, per endoflife.date's columns and Canonical's
+   * release-cycle page: `support` ends hardware and maintenance updates, `eol`
+   * ends standard security maintenance, and `extendedSupport` ends Expanded
+   * Security Maintenance (ESM) through Ubuntu Pro.
+   */
+  lifecycleTerms: {
+    ubuntu: {
+      eol: 'Standard security maintenance ends',
+      eolEnded: 'Standard security maintenance ended',
+      supportUntil: 'Hardware and maintenance updates until',
+      supportEnded: 'Hardware and maintenance updates ended',
+      extendedUntil: 'Expanded Security Maintenance (Ubuntu Pro) until',
+      basis: (host: string) => `The countdown runs to the end of standard security maintenance, as listed by ${host}. Expanded Security Maintenance is separate coverage through an Ubuntu Pro subscription.`,
+    },
+  } satisfies Record<string, LifecycleTerms>,
   zipRoot: {
     heading: 'Is this folder part of your repository?',
     question: (root: string) =>
@@ -138,7 +173,7 @@ const en = {
   },
   errors: {
     invalidUrl: 'That is not a public GitHub repository URL. Use https://github.com/owner/repo.',
-    unexpected: 'Something went wrong while reading the omens. Try again.',
+    unexpected: 'Something went wrong while printing the edition. Try again.',
     rateLimitedUntil: (when: string) => `GitHub’s hourly limit for anonymous requests is used up. Try again after ${when}.`,
     archive: {
       'invalid-zip': 'That file is not a valid ZIP archive.',
@@ -172,11 +207,11 @@ const es: Messages = {
   languageLabel: 'Idioma',
   languageNames: { en: 'English', es: 'Español' },
   form: {
-    heading: 'Trae un repositorio a la lectura',
+    heading: 'Trae un repositorio a la imprenta',
     githubLabel: 'Repositorio público de GitHub',
     githubPlaceholder: 'https://github.com/propietario/repositorio',
     githubHint: 'Solo repositorios públicos. Los archivos se leen de GitHub en un único commit fijo, sin ningún token.',
-    githubSubmit: 'Leer los presagios',
+    githubSubmit: 'Imprimir edición',
     localHeading: 'O leer desde este equipo',
     zipLabel: 'Archivo ZIP',
     folderLabel: 'Carpeta',
@@ -210,8 +245,10 @@ const es: Messages = {
   results: {
     heading: 'Esquelas',
     examined: (n: number) => `${esPlural(n, 'declaración examinada', 'declaraciones examinadas')}`,
-    empty: 'No se encontraron declaraciones de entornos, imágenes, flujos de trabajo ni modelos.',
+    empty: 'No encontramos versiones que Obituario pueda evaluar en los archivos analizados.',
+    emptyHint: 'Obituario lee declaraciones de versión como .nvmrc, el campo engines de package.json, Dockerfiles, archivos Compose, flujos de GitHub Actions, plantillas de AWS Lambda e identificadores de modelos de IA. Un proyecto sin ellas no tiene nada que contar.',
     again: 'Leer otro repositorio',
+    leadKicker: 'Próximo fin de vida',
     summaryLabel: 'Esquelas por estado',
   },
   countdown: {
@@ -226,6 +263,7 @@ const es: Messages = {
     eol: 'Fin de vida',
     supportUntil: 'Soporte activo hasta',
     supportEnded: 'El soporte activo terminó',
+    extendedUntil: 'Soporte extendido hasta',
     declaredAt: 'Declarado en',
     source: 'Fuente',
     plan: 'Leer el plan de migración',
@@ -241,6 +279,20 @@ const es: Messages = {
     downloaded: (file: string) => `Descargado como ${file}`,
     downloadFailed: 'No se pudo descargar; usa Copiar como Markdown',
     close: 'Cerrar',
+  },
+  press: {
+    idleTitle: 'La imprenta está entintada y espera',
+    idleBody: 'Dale un repositorio público de GitHub, un ZIP o una carpeta, o imprime la edición de demostración. Cada esquela da su cuenta atrás, el archivo y la línea exactos, su fuente y un plan de migración.',
+  },
+  lifecycleTerms: {
+    ubuntu: {
+      eol: 'Fin del mantenimiento de seguridad estándar',
+      eolEnded: 'El mantenimiento de seguridad estándar terminó',
+      supportUntil: 'Actualizaciones de hardware y mantenimiento hasta',
+      supportEnded: 'Las actualizaciones de hardware y mantenimiento terminaron',
+      extendedUntil: 'Mantenimiento de seguridad ampliado (Ubuntu Pro) hasta',
+      basis: (host: string) => `La cuenta atrás llega al fin del mantenimiento de seguridad estándar, según ${host}. El mantenimiento de seguridad ampliado es una cobertura aparte con una suscripción a Ubuntu Pro.`,
+    },
   },
   zipRoot: {
     heading: '¿Esta carpeta es parte de tu repositorio?',
@@ -258,7 +310,7 @@ const es: Messages = {
   },
   errors: {
     invalidUrl: 'Esa no es la URL de un repositorio público de GitHub. Usa https://github.com/propietario/repositorio.',
-    unexpected: 'Algo salió mal al leer los presagios. Inténtalo de nuevo.',
+    unexpected: 'Algo salió mal al imprimir la edición. Inténtalo de nuevo.',
     rateLimitedUntil: (when: string) => `Se agotó el límite horario de GitHub para solicitudes anónimas. Inténtalo después de ${when}.`,
     archive: {
       'invalid-zip': 'Ese archivo no es un ZIP válido.',

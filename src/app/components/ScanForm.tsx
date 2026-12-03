@@ -47,7 +47,7 @@ export function ScanForm({ m, busy, onGitHub, onZip, onFolder, onDemo, initialUr
 
       <form className="intake__github" onSubmit={submit} noValidate>
         <label htmlFor={ids.url} className="field-label">{m.form.githubLabel}</label>
-        <div className="intake__row">
+        <div className="intake__row intake__row--github">
           <input
             id={ids.url}
             name="repository"
@@ -67,6 +67,13 @@ export function ScanForm({ m, busy, onGitHub, onZip, onFolder, onDemo, initialUr
         </div>
         <p id={ids.urlHint} className="hint">{m.form.githubHint}</p>
       </form>
+
+      <div className="intake__demo">
+        <button type="button" className="button" onClick={onDemo} disabled={busy} aria-describedby={ids.demoHint}>
+          {m.form.demo}
+        </button>
+        <p id={ids.demoHint} className="hint">{m.form.demoHint}</p>
+      </div>
 
       <fieldset className="intake__local" disabled={busy}>
         <legend className="field-label">{m.form.localHeading}</legend>
@@ -96,13 +103,6 @@ export function ScanForm({ m, busy, onGitHub, onZip, onFolder, onDemo, initialUr
         </div>
         <p id={ids.localHint} className="hint">{m.form.localHint}</p>
       </fieldset>
-
-      <div className="intake__demo">
-        <button type="button" className="button" onClick={onDemo} disabled={busy} aria-describedby={ids.demoHint}>
-          {m.form.demo}
-        </button>
-        <p id={ids.demoHint} className="hint">{m.form.demoHint}</p>
-      </div>
     </section>
   );
 }

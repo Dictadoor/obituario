@@ -60,6 +60,17 @@ describe('palette meets WCAG 2.1 AA', () => {
     ['smoke', 'night'],
     ['candle', 'night'],
     ['night', 'candle'],
+    // The haunted press: text on iron, wood and the red-ink plates.
+    ['cream', 'iron'],
+    ['cream', 'iron-raised'],
+    ['smoke', 'iron'],
+    ['smoke', 'iron-raised'],
+    ['cream', 'wood'],
+    ['cream', 'wood-raised'],
+    ['smoke', 'wood'],
+    ['cream', 'plate-red'],
+    ['cream', 'plate-red-deep'],
+    ['ink', 'paper-deep'],
   ];
 
   it.each(text)('text --%s on --%s is at least 4.5:1', (fg, bg) => {
@@ -71,6 +82,15 @@ describe('palette meets WCAG 2.1 AA', () => {
     ['focus', 'field'],
     ['candle', 'night'],
     ['ink', 'paper'],
+    // Focus rings on the iron frame and the wooden type case.
+    ['focus-on-iron', 'iron'],
+    ['focus-on-iron', 'iron-raised'],
+    ['focus-on-iron', 'wood'],
+    ['focus-on-iron', 'wood-raised'],
+    // Input fields and plates stand out from the wood they sit on.
+    ['field', 'wood'],
+    ['paper', 'wood'],
+    ['plate-red', 'paper'],
   ];
 
   it.each(nonText)('focus and borders --%s on --%s are at least 3:1', (fg, bg) => {
@@ -84,10 +104,37 @@ describe('palette meets WCAG 2.1 AA', () => {
     }
   });
 
-  it('honours reduced motion: the only animation is inside prefers-reduced-motion: no-preference', () => {
-    const animations = [...css.matchAll(/animation\s*:/g)].length;
-    const guarded = /@media \(prefers-reduced-motion: no-preference\) {[\s\S]*?animation\s*:/.test(css);
-    expect(animations).toBe(1);
-    expect(guarded).toBe(true);
+  // CHANGED (press redesign): the page now has several animations (candle,
+  // roller, type being set, sheet reveal). The rule is unchanged in substance:
+  // every animation, wherever it is declared, must sit inside a
+  // `prefers-reduced-motion: no-preference` block, so reduced motion means none.
+  it('honours reduced motion: every animation is inside prefers-reduced-motion: no-preference', () => {
+    const guards: Array<[number, number]> = [];
+    for (const match of css.matchAll(/@media \(prefers-reduced-motion: no-preference\)\s*{/g)) {
+      const open = (match.index ?? 0) + match[0].length - 1;
+      let depth = 0;
+      let end = open;
+      for (let i = open; i < css.length; i += 1) {
+        if (css[i] === '{') depth += 1;
+        else if (css[i] === '}') depth -= 1;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+      guards.push([open, end]);
+    }
+    const animations = [...css.matchAll(/\banimation(-name)?\s*:/g)].map(m => m.index ?? 0);
+    expect(animations.length).toBeGreaterThan(0);
+    const unguarded = animations.filter(at => !guards.some(([from, to]) => at > from && at < to));
+    expect(unguarded, 'animation declared outside the reduced-motion guard').toEqual([]);
+    // No transitions either: they would move things even with reduced motion set.
+    expect(css).not.toMatch(/\btransition\s*:/);
+  });
+
+  it('keeps the sheet reveal free of opacity changes, so text contrast never dips mid-animation', () => {
+    const feed = /@keyframes feed\s*{([\s\S]*?)}\s*}/.exec(css)?.[1] ?? '';
+    expect(feed).toContain('clip-path');
+    expect(feed).not.toContain('opacity');
   });
 });

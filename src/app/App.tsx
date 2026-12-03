@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Finding } from '../core/models.js';
+import { DecorImage, decorStyle, PressDecor } from './components/Decor.js';
 import { Masthead } from './components/Masthead.js';
 import { MigrationDialog } from './components/MigrationDialog.js';
 import { Notices } from './components/Notices.js';
@@ -24,7 +25,8 @@ export interface AppProps {
 type View =
   | { kind: 'idle' }
   | { kind: 'busy'; phase: Phase }
-  | { kind: 'done'; outcome: ScanOutcome }
+  /** `edition` numbers each scan, so a new result is printed (and revealed) afresh. */
+  | { kind: 'done'; outcome: ScanOutcome; edition: number }
   | { kind: 'error'; error: unknown };
 
 export function App({ services, now = () => new Date(), storage, languages, initialRepo = null, replaceSearch }: AppProps) {
@@ -61,7 +63,7 @@ export function App({ services, now = () => new Date(), storage, languages, init
       if (run.current === id) setView({ kind: 'busy', phase });
     };
     task(onPhase).then(
-      outcome => { if (run.current === id) setView({ kind: 'done', outcome }); },
+      outcome => { if (run.current === id) setView({ kind: 'done', outcome, edition: id }); },
       error => { if (run.current === id) setView({ kind: 'error', error }); },
     );
   }, []);
@@ -99,58 +101,100 @@ export function App({ services, now = () => new Date(), storage, languages, init
   const rootQuestion = view.kind === 'error' && view.error instanceof AmbiguousZipRootError ? view.error.root : null;
 
   return (
-    <div className="page">
+    <div className="page" style={decorStyle()}>
       <a className="skip-link" href="#main">{m.skipLink}</a>
-      <div className="sheet">
+      <div className="press">
+        <PressDecor />
         <Masthead m={m} locale={locale} date={formatDate(today, locale)} onLocale={chooseLocale} />
 
-        <main id="main" tabIndex={-1}>
-          <ScanForm
-            m={m}
-            busy={busy}
-            initialUrl={initialRepo ?? ''}
-            onGitHub={scanGitHub}
-            onZip={(file: LocalFile) => scanZip(file)}
-            onFolder={(files: LocalFile[]) => start(onPhase => services.folder(files, onPhase))}
-            onDemo={() => start(() => services.demo())}
-          />
-
-          <p className="status-line" role="status" aria-live="polite">
-            {view.kind === 'busy' ? m.phase[view.phase] : ''}
-          </p>
-
-          {rootQuestion !== null && (
-            <section className="question" aria-labelledby="zip-root-heading" tabIndex={-1} ref={errorRef}>
-              <h2 id="zip-root-heading" className="section-title">{m.zipRoot.heading}</h2>
-              <p>{m.zipRoot.question(rootQuestion)}</p>
-              <div className="question__actions">
-                <button type="button" className="button" onClick={() => lastZip.current && scanZip(lastZip.current, 'strip')}>
-                  {m.zipRoot.strip}
-                </button>
-                <button type="button" className="button" onClick={() => lastZip.current && scanZip(lastZip.current, 'keep')}>
-                  {m.zipRoot.keep}
-                </button>
-              </div>
-            </section>
-          )}
-
-          {view.kind === 'error' && rootQuestion === null && (
-            <div className="alert" role="alert" tabIndex={-1} ref={errorRef}>
-              <p>{describeError(view.error, m, locale)}</p>
+        <main id="main" tabIndex={-1} className="press__bed">
+          {/* Left: the type case, with the candle and the controls. */}
+          <div className="cabinet">
+            <div className="cabinet__shelf">
+              <DecorImage slot="candle" className="decor--candle" />
+              <DecorImage slot="catPrint" className="decor--cat-print" />
             </div>
-          )}
-
-          {view.kind === 'done' && (
-            <Notices
-              ref={noticesHeading}
-              outcome={view.outcome}
+            <ScanForm
               m={m}
-              locale={locale}
-              today={today}
-              onPlan={setPlanFor}
-              onReset={() => setView({ kind: 'idle' })}
+              busy={busy}
+              initialUrl={initialRepo ?? ''}
+              onGitHub={scanGitHub}
+              onZip={(file: LocalFile) => scanZip(file)}
+              onFolder={(files: LocalFile[]) => start(onPhase => services.folder(files, onPhase))}
+              onDemo={() => start(() => services.demo())}
             />
-          )}
+          </div>
+
+          {/* Right: the sheet feeding out from under the roller. */}
+          <div className={`edition edition--${view.kind}`}>
+            <div className={busy ? 'roller roller--turning' : 'roller'} aria-hidden="true" />
+            <div className="stage">
+              <DecorImage slot="engraving" className="decor--engraving" />
+
+              {/* The live status stays outside the aria-busy region: screen readers may hold
+                  back updates inside a busy region, and this line must be announced while
+                  the scan runs. It keeps its place on the sheet, under the engraving. */}
+              <p className="status-line" role="status" aria-live="polite">
+                {view.kind === 'busy' ? m.phase[view.phase] : ''}
+              </p>
+
+              <div className="stage__content" aria-busy={busy}>
+
+                {view.kind === 'idle' && (
+                  <div className="stage__idle">
+                    <p className="stage__idle-title">{m.press.idleTitle}</p>
+                    <p>{m.press.idleBody}</p>
+                  </div>
+                )}
+
+                {busy && (
+                  <div className="typeset" aria-hidden="true">
+                    <span className="typeset__line typeset__line--head" />
+                    <span className="typeset__line" />
+                    <span className="typeset__line" />
+                    <span className="typeset__line typeset__line--short" />
+                    <span className="typeset__line" />
+                  </div>
+                )}
+
+                {rootQuestion !== null && (
+                  <section className="question" aria-labelledby="zip-root-heading" tabIndex={-1} ref={errorRef}>
+                    <h2 id="zip-root-heading" className="section-title">{m.zipRoot.heading}</h2>
+                    <p>{m.zipRoot.question(rootQuestion)}</p>
+                    <div className="question__actions">
+                      <button type="button" className="button" onClick={() => lastZip.current && scanZip(lastZip.current, 'strip')}>
+                        {m.zipRoot.strip}
+                      </button>
+                      <button type="button" className="button" onClick={() => lastZip.current && scanZip(lastZip.current, 'keep')}>
+                        {m.zipRoot.keep}
+                      </button>
+                    </div>
+                  </section>
+                )}
+
+                {view.kind === 'error' && rootQuestion === null && (
+                  <div className="alert" role="alert" tabIndex={-1} ref={errorRef}>
+                    <p>{describeError(view.error, m, locale)}</p>
+                  </div>
+                )}
+
+                {view.kind === 'done' && (
+                  // Keyed by edition, so every scan's sheet is printed (and revealed) afresh.
+                  <div className="printed" key={view.edition}>
+                    <Notices
+                      ref={noticesHeading}
+                      outcome={view.outcome}
+                      m={m}
+                      locale={locale}
+                      today={today}
+                      onPlan={setPlanFor}
+                      onReset={() => setView({ kind: 'idle' })}
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
         </main>
 
         <footer className="colophon">

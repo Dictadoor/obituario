@@ -140,6 +140,33 @@ try {
     await page.close();
   }
 
+  // ── First screen at 1280 × 800 ────────────────────────────────
+  // The demo action must be reachable without scrolling on a common laptop
+  // screen, and the live scan status must sit outside the aria-busy region so
+  // screen readers announce it while the press runs.
+  for (const locale of ['en-US', 'es-ES']) {
+    const fold = await browser.newPage({ viewport: { width: 1280, height: 800 }, locale });
+    await fold.goto(appUrl, { waitUntil: 'networkidle' });
+    const layout = await fold.evaluate(() => {
+      const demo = document.querySelector('.intake__demo .button')?.getBoundingClientRect();
+      const status = document.querySelector('.status-line[role="status"]');
+      return {
+        demoBottom: demo ? Math.round(demo.bottom) : null,
+        viewportHeight: window.innerHeight,
+        statusFound: Boolean(status),
+        statusInsideBusy: Boolean(status?.closest('[aria-busy]')),
+        statusInsideStage: Boolean(status?.closest('.stage')),
+      };
+    });
+    check(`demo action visible without scrolling at 1280 × 800 (${locale})`,
+      layout.demoBottom !== null && layout.demoBottom <= layout.viewportHeight, layout);
+    if (locale === 'en-US') {
+      check('live scan status sits outside every aria-busy region',
+        layout.statusFound && !layout.statusInsideBusy && layout.statusInsideStage, layout);
+    }
+    await fold.close();
+  }
+
   // ── Keyboard only ─────────────────────────────────────────────
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
   await page.goto(appUrl, { waitUntil: 'networkidle' });
@@ -162,7 +189,10 @@ try {
     if (stops.length > 1 && f.name === stops[0].name) break;
   }
   const names = stops.map(s => s.name);
-  const expectedOrder = ['Skip to the notices', 'English', 'Español', 'Public GitHub repository', 'ZIP archive', 'Folder', 'Read the demo edition'];
+  // The press layout: nameplate language toggle, then the type case from top to bottom
+  // (repository, Print edition, demo, then ZIP and folder). Print edition is disabled while
+  // the field is empty, so it is not a tab stop here.
+  const expectedOrder = ['Skip to the notices', 'English', 'Español', 'Public GitHub repository', 'Read the demo edition', 'ZIP archive', 'Folder'];
   const positions = expectedOrder.map(n => names.indexOf(n));
   check('tab order follows the visual order', positions.every(p => p >= 0) && positions.every((p, i) => i === 0 || p > positions[i - 1]), { names });
   const withoutRing = stops.filter(s => !s.indicator).map(s => s.name);

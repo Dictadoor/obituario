@@ -13,8 +13,11 @@ import {
   formatDate,
   formatDateTime,
   isoDay,
+  isUpcoming,
+  leadFinding,
   locationHref,
 } from '../../src/app/format.js';
+import { DECOR_FILES, decorUrl, type DecorSlot } from '../../src/app/decor/assets.js';
 import {
   detectLocale,
   LOCALE_STORAGE_KEY,
@@ -163,6 +166,66 @@ describe('formatting', () => {
     expect(describeSource({ kind: 'zip', name: 'r.zip' }, es, 'es')).toBe('Archivo ZIP r.zip');
     expect(describeSource({ kind: 'folder', name: 'repo' }, en, 'en')).toBe('Folder repo');
     expect(describeSource({ kind: 'demo', name: 'd', recordedOn: '2026-11-29' }, en, 'en')).toContain('November 29, 2026');
+  });
+});
+
+describe('the edition lead and countdown headlines', () => {
+  const named = (status: EolStatus, days: number | null, cycle: string): Finding => {
+    const f = finding(status, days);
+    return { ...f, artifact: { ...f.artifact, cycle } };
+  };
+
+  it.each([
+    ['critical', 40, true],
+    ['endangered', 200, true],
+    ['alive', 900, true],
+    ['critical', 0, true],
+    ['dead', -3, false],
+    ['dead', null, false],
+    ['unknown', null, false],
+    ['alive', null, false],
+  ] as const)('isUpcoming(%s, %s days) = %s', (status, days, expected) => {
+    expect(isUpcoming(finding(status, days))).toBe(expected);
+  });
+
+  it('picks the soonest upcoming end of life, never an expired one', () => {
+    const dead = named('dead', -500, '16');
+    const soon = named('critical', 30, '18');
+    const later = named('endangered', 200, '20');
+    expect(leadFinding([dead, later, soon])).toBe(soon);
+  });
+
+  it('breaks ties by notice id, so the lead is stable whatever the input order', () => {
+    const a = named('endangered', 100, '20');
+    const b = named('endangered', 100, '22');
+    expect(leadFinding([b, a])).toBe(a);
+    expect(leadFinding([a, b])).toBe(a);
+  });
+
+  it('has no lead when nothing is counting down', () => {
+    expect(leadFinding([named('dead', -1, '16'), named('unknown', null, 'x')])).toBeNull();
+    expect(leadFinding([])).toBeNull();
+  });
+});
+
+describe('decorative illustrations', () => {
+  it('serves every slot from public/decor under the site base path', () => {
+    // CHANGED (release art): the candle, cobwebs and engraving are now the prepared WebPs.
+    expect(decorUrl('candle', '/obituario/')).toBe('/obituario/decor/candle.webp');
+    expect(decorUrl('candle', '/obituario')).toBe('/obituario/decor/candle.webp');
+    expect(decorUrl('engraving', '/')).toBe('/decor/engraving.webp');
+    expect(decorUrl('cobwebLeft', '/')).toBe('/decor/cobweb-left.webp');
+    expect(decorUrl('cobwebRight', '/')).toBe('/decor/cobweb-right.webp');
+    expect(decorUrl('pumpkin', '/')).toBe('/decor/pumpkin.svg');
+  });
+
+  it('points each slot at a file that exists in public/decor', async () => {
+    const { existsSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    for (const slot of Object.keys(DECOR_FILES) as DecorSlot[]) {
+      const file = fileURLToPath(new URL(`../../public/decor/${DECOR_FILES[slot]}`, import.meta.url));
+      expect(existsSync(file), slot).toBe(true);
+    }
   });
 });
 

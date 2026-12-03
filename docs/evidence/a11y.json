@@ -1,12 +1,12 @@
 {
-  "appUrl": "https://dictadoor.github.io/obituario/",
-  "startedAt": "2026-11-30T07:41:39.002Z",
+  "appUrl": "http://localhost:4173/obituario/",
+  "startedAt": "2026-12-03T03:25:43.978Z",
   "checks": [
     {
       "name": "axe: main screen at 1280 px has no violations",
       "ok": true,
       "detail": {
-        "passes": 42,
+        "passes": 43,
         "violations": []
       }
     },
@@ -14,7 +14,7 @@
       "name": "axe: ZIP folder question at 1280 px has no violations",
       "ok": true,
       "detail": {
-        "passes": 42,
+        "passes": 43,
         "violations": []
       }
     },
@@ -22,7 +22,7 @@
       "name": "axe: scan results at 1280 px has no violations",
       "ok": true,
       "detail": {
-        "passes": 47,
+        "passes": 48,
         "violations": []
       }
     },
@@ -30,7 +30,7 @@
       "name": "axe: migration dialog at 1280 px has no violations",
       "ok": true,
       "detail": {
-        "passes": 24,
+        "passes": 23,
         "violations": []
       }
     },
@@ -38,7 +38,7 @@
       "name": "axe: main screen at 320 px has no violations",
       "ok": true,
       "detail": {
-        "passes": 42,
+        "passes": 43,
         "violations": []
       }
     },
@@ -46,7 +46,7 @@
       "name": "axe: ZIP folder question at 320 px has no violations",
       "ok": true,
       "detail": {
-        "passes": 42,
+        "passes": 43,
         "violations": []
       }
     },
@@ -62,7 +62,7 @@
       "name": "axe: scan results at 320 px has no violations",
       "ok": true,
       "detail": {
-        "passes": 47,
+        "passes": 48,
         "violations": []
       }
     },
@@ -78,7 +78,7 @@
       "name": "axe: migration dialog at 320 px has no violations",
       "ok": true,
       "detail": {
-        "passes": 24,
+        "passes": 23,
         "violations": []
       }
     },
@@ -89,6 +89,39 @@
         "left": 19,
         "right": 301,
         "viewport": 320
+      }
+    },
+    {
+      "name": "demo action visible without scrolling at 1280 × 800 (en-US)",
+      "ok": true,
+      "detail": {
+        "demoBottom": 767,
+        "viewportHeight": 800,
+        "statusFound": true,
+        "statusInsideBusy": false,
+        "statusInsideStage": true
+      }
+    },
+    {
+      "name": "live scan status sits outside every aria-busy region",
+      "ok": true,
+      "detail": {
+        "demoBottom": 767,
+        "viewportHeight": 800,
+        "statusFound": true,
+        "statusInsideBusy": false,
+        "statusInsideStage": true
+      }
+    },
+    {
+      "name": "demo action visible without scrolling at 1280 × 800 (es-ES)",
+      "ok": true,
+      "detail": {
+        "demoBottom": 790,
+        "viewportHeight": 800,
+        "statusFound": true,
+        "statusInsideBusy": false,
+        "statusInsideStage": true
       }
     },
     {
@@ -119,9 +152,9 @@
           "English",
           "Español",
           "Public GitHub repository",
+          "Read the demo edition",
           "ZIP archive",
-          "Folder",
-          "Read the demo edition"
+          "Folder"
         ]
       }
     },
@@ -284,7 +317,7 @@
       }
     }
   ],
-  "browserVersion": "158.0.8127.37",
-  "finishedAt": "2026-11-30T07:41:49.145Z",
+  "browserVersion": "158.0.8127.89",
+  "finishedAt": "2026-12-03T03:25:56.470Z",
   "passed": true
 }

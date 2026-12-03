@@ -7,9 +7,11 @@ import {
   findingId,
   findingName,
   formatDate,
+  isUpcoming,
+  leadFinding,
   locationHref,
 } from '../format.js';
-import type { Locale, Messages } from '../i18n.js';
+import type { LifecycleTerms, Locale, Messages } from '../i18n.js';
 import type { ScanOutcome, SourceInfo } from '../types.js';
 
 /** A glyph beside each status label, so status never relies on colour alone. */
@@ -30,17 +32,23 @@ interface NoticesProps {
   onReset: () => void;
 }
 
+/**
+ * The printed edition. The soonest upcoming end of life leads the sheet with
+ * its countdown as the headline; the other notices follow in status order.
+ */
 export const Notices = forwardRef<HTMLHeadingElement, NoticesProps>(function Notices(
   { outcome, m, locale, today, onPlan, onReset },
   headingRef,
 ) {
   const { result, source } = outcome;
-  const findings = sortFindings(result.findings);
+  const sorted = sortFindings(result.findings);
+  const lead = leadFinding(sorted);
+  const findings = lead === null ? sorted : [lead, ...sorted.filter(f => f !== lead)];
 
   return (
     <section className="notices" aria-labelledby="notices-heading">
       <div className="notices__head">
-        <h2 id="notices-heading" ref={headingRef} tabIndex={-1} className="section-title">
+        <h2 id="notices-heading" ref={headingRef} tabIndex={-1} className="section-title notices__title">
           {m.results.heading}
         </h2>
         <p className="notices__source">{describeSource(source, m, locale)}</p>
@@ -58,12 +66,23 @@ export const Notices = forwardRef<HTMLHeadingElement, NoticesProps>(function Not
       </ul>
 
       {findings.length === 0 ? (
-        <p className="notices__empty">{m.results.empty}</p>
+        <div className="notices__empty">
+          <p className="notices__empty-title">{m.results.empty}</p>
+          <p>{m.results.emptyHint}</p>
+        </div>
       ) : (
         <ol className="notices__list">
           {findings.map(finding => (
-            <li key={findingId(finding)}>
-              <Notice finding={finding} source={source} m={m} locale={locale} today={today} onPlan={onPlan} />
+            <li key={findingId(finding)} className={finding === lead ? 'notices__lead' : undefined}>
+              <Notice
+                finding={finding}
+                lead={finding === lead}
+                source={source}
+                m={m}
+                locale={locale}
+                today={today}
+                onPlan={onPlan}
+              />
             </li>
           ))}
         </ol>
@@ -78,6 +97,7 @@ export const Notices = forwardRef<HTMLHeadingElement, NoticesProps>(function Not
 
 interface NoticeProps {
   finding: Finding;
+  lead: boolean;
   source: SourceInfo;
   m: Messages;
   locale: Locale;
@@ -85,36 +105,45 @@ interface NoticeProps {
   onPlan: (finding: Finding) => void;
 }
 
-function Notice({ finding, source, m, locale, today, onPlan }: NoticeProps) {
+function Notice({ finding, lead, source, m, locale, today, onPlan }: NoticeProps) {
   const id = findingId(finding);
   const name = findingName(finding);
   const kind = m.ecosystem[finding.artifact.ecosystem];
   const { eolInfo } = finding;
   const support = eolInfo.supportDate ?? null;
+  const extended = eolInfo.extendedSupportDate ?? null;
+  // Product-specific labels (Ubuntu) where the generic "End of life" would mislead.
+  const terms: LifecycleTerms | undefined = (m.lifecycleTerms as Readonly<Record<string, LifecycleTerms>>)[finding.artifact.product];
+  const sourceHost = eolInfo.sourceUrl === undefined ? null : new URL(eolInfo.sourceUrl).host;
+  // An upcoming end of life is the headline of its notice: it is read before the name.
+  const upcoming = isUpcoming(finding);
+  const classes = ['notice', `status--${finding.status}`];
+  if (upcoming) classes.push('notice--upcoming');
+  if (lead) classes.push('notice--lead');
+
+  const countdownLine = (
+    <p className={upcoming ? 'notice__countdown notice__countdown--headline' : 'notice__countdown'}>
+      {countdown(finding, m)}
+    </p>
+  );
 
   return (
-    <article className={`notice status--${finding.status}`} aria-labelledby={`${id}-title ${id}-kind`}>
+    <article className={classes.join(' ')} aria-labelledby={`${id}-title ${id}-kind`}>
+      {lead && <p className="notice__kicker">{m.results.leadKicker}</p>}
+      {/* For expired versions this line is drawn as a red ink stamp. */}
       <p className="notice__status">
         <span aria-hidden="true">{STATUS_GLYPH[finding.status]}</span> {m.status[finding.status]}
       </p>
+      {upcoming && countdownLine}
       <h3 id={`${id}-title`} className="notice__title">{name}</h3>
       <p id={`${id}-kind`} className="notice__kind">{kind}</p>
-      <p className="notice__countdown">{countdown(finding, m)}</p>
+      {!upcoming && countdownLine}
+      {terms !== undefined && sourceHost !== null && eolInfo.eolDate !== null && (
+        <p className="notice__basis">{terms.basis(sourceHost)}</p>
+      )}
 
       <dl className="notice__facts">
-        {eolInfo.eolDate !== null && (
-          <div>
-            <dt>{m.finding.eol}</dt>
-            <dd><time dateTime={eolInfo.eolDate}>{formatDate(eolInfo.eolDate, locale)}</time></dd>
-          </div>
-        )}
-        {support !== null && (
-          <div>
-            <dt>{support <= today ? m.finding.supportEnded : m.finding.supportUntil}</dt>
-            <dd><time dateTime={support}>{formatDate(support, locale)}</time></dd>
-          </div>
-        )}
-        <div>
+        <div className="notice__fact notice__fact--where">
           <dt>{m.finding.declaredAt}</dt>
           <dd>
             <ul className="notice__locations">
@@ -130,8 +159,28 @@ function Notice({ finding, source, m, locale, today, onPlan }: NoticeProps) {
             </ul>
           </dd>
         </div>
+        {eolInfo.eolDate !== null && (
+          <div className="notice__fact">
+            <dt>{terms === undefined ? m.finding.eol : eolInfo.eolDate <= today ? terms.eolEnded : terms.eol}</dt>
+            <dd><time dateTime={eolInfo.eolDate}>{formatDate(eolInfo.eolDate, locale)}</time></dd>
+          </div>
+        )}
+        {support !== null && (
+          <div className="notice__fact">
+            <dt>
+              {support <= today ? (terms?.supportEnded ?? m.finding.supportEnded) : (terms?.supportUntil ?? m.finding.supportUntil)}
+            </dt>
+            <dd><time dateTime={support}>{formatDate(support, locale)}</time></dd>
+          </div>
+        )}
+        {extended !== null && (
+          <div className="notice__fact">
+            <dt>{terms?.extendedUntil ?? m.finding.extendedUntil}</dt>
+            <dd><time dateTime={extended}>{formatDate(extended, locale)}</time></dd>
+          </div>
+        )}
         {eolInfo.sourceUrl !== undefined && (
-          <div>
+          <div className="notice__fact">
             <dt>{m.finding.source}</dt>
             <dd><a href={eolInfo.sourceUrl} rel="noopener noreferrer">{new URL(eolInfo.sourceUrl).host}</a></dd>
           </div>
@@ -140,7 +189,7 @@ function Notice({ finding, source, m, locale, today, onPlan }: NoticeProps) {
 
       <button
         type="button"
-        className="button notice__plan"
+        className="button button--primary notice__plan"
         onClick={() => onPlan(finding)}
         aria-label={m.finding.planFor(name, kind)}
       >

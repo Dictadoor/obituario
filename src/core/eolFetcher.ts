@@ -52,6 +52,8 @@ interface EolDateResponse {
   eol: string | boolean;
   /** Active-support end date (security-only begins after this). */
   support?: string | null;
+  /** End of extended coverage after `eol` (a date), or true/false when no date is recorded. */
+  extendedSupport?: string | boolean | null;
   lts?: string | boolean;
   /** Newest patch release of this cycle (not a successor recommendation). */
   latest?: string;
@@ -134,6 +136,8 @@ export function createEolFetcher(http: HttpClient, clock?: Clock) {
             latestRelease: typeof data.latest === 'string' ? data.latest : undefined,
             // support = active-support end date (security-only begins after this)
             supportDate: typeof data.support === 'string' ? data.support : undefined,
+            // extendedSupport = end of extended coverage after eol; only a date is kept
+            ...(typeof data.extendedSupport === 'string' ? { extendedSupportDate: data.extendedSupport } : {}),
             sourceUrl: sourceUrlFor(product),
           };
         }

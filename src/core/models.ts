@@ -58,6 +58,13 @@ export interface EolInfo {
    */
   supportDate?: string | null;
   /**
+   * endoflife.date `extendedSupport` when it is a date: the end of extended,
+   * often paid, coverage after `eolDate` (for Ubuntu, Expanded Security
+   * Maintenance through Ubuntu Pro). Informational only: status and the
+   * countdown always follow `eolDate`.
+   */
+  extendedSupportDate?: string;
+  /**
    * When true the provider explicitly states no EOL is planned.
    * Distinct from eolDate being absent (unknown).
    */

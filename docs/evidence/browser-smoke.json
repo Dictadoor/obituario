@@ -1,8 +1,8 @@
 {
-  "appUrl": "https://dictadoor.github.io/obituario/",
+  "appUrl": "http://localhost:4173/obituario/",
   "repoUrl": "https://github.com/Dictadoor/obituario",
   "browser": "C:/Program Files/Google/Chrome/Application/chrome.exe",
-  "startedAt": "2026-11-30T07:41:36.765Z",
+  "startedAt": "2026-12-03T03:26:52.201Z",
   "checks": [
     {
       "name": "page title",
@@ -44,7 +44,7 @@
     {
       "name": "Copy as Markdown puts the plan on the clipboard",
       "ok": true,
-      "copiedChars": 326
+      "copiedChars": 536
     },
     {
       "name": "Download Markdown saves obituario-nodejs-18.md",
@@ -54,15 +54,15 @@
     {
       "name": "downloaded file has the same Markdown as the clipboard (line endings normalised)",
       "ok": true,
-      "downloadedChars": 320,
-      "clipboardChars": 326,
+      "downloadedChars": 527,
+      "clipboardChars": 536,
       "clipboardCrlf": true,
       "downloadedCrlf": false
     },
     {
       "name": "ZIP with only .github/workflows/ci.yml keeps the workflow path and finds its runner",
       "ok": true,
-      "source": "ZIP archive obituario-workflow-only-21004.zip",
+      "source": "ZIP archive obituario-workflow-only-24760.zip",
       "notices": 2,
       "location": ".github/workflows/ci.yml:5"
     },
@@ -82,10 +82,10 @@
       "notices": 38,
       "wrapped": [],
       "sample": [
+        "tests/fixtures/sample-repo/.github/workflows/ci.yml:10",
         "tests/fixtures/sample-repo/package.json:5",
         "src/core/scanners/aiModelScanner.ts:16",
-        "tests/contracts/scanner.contract.ts:289",
-        "tests/contracts/scanner.contract.ts:293"
+        "tests/contracts/scanner.contract.ts:289"
       ]
     },
     {
@@ -101,65 +101,86 @@
       "ok": true,
       "archiveUrl": "https://github.com/Dictadoor/obituario/archive/refs/heads/main.zip",
       "status": 200,
-      "bytes": 628189,
+      "bytes": 701699,
       "asked": "Is this folder part of your repository?\n\nEvery file in this ZIP is inside one folder, “obituario-main/”. GitHub’s Download ZIP adds a folder like this, but it can also be a real folder of your repository. Choose how to read the paths.\n\nGitHub download folder: remove it\nPart of my repository: keep it",
       "wrapped": [],
       "sample": [
+        "tests/fixtures/sample-repo/.github/workflows/ci.yml:10",
         "tests/fixtures/sample-repo/package.json:5",
         "docs/evidence/mcp-smoke.json:32",
-        "docs/evidence/mcp-smoke.json:41",
-        "docs/evidence/mcp-smoke.json:283"
+        "docs/evidence/mcp-smoke.json:41"
       ]
     },
     {
       "name": "docker/getting-started@2fc666a: Node.js 18 at Dockerfile:8, linked to that line at that commit",
       "ok": true,
-      "link": "https://dictadoor.github.io/obituario/?repo=docker/getting-started/tree/2fc666a7bcdcf7b80624926413bdc2013849e728",
+      "link": "http://localhost:4173/obituario/?repo=docker/getting-started/tree/2fc666a7bcdcf7b80624926413bdc2013849e728",
       "source": "github.com/docker/getting-started at commit 2fc666a, 21 files read",
       "location": "Dockerfile:8",
       "href": "https://github.com/docker/getting-started/blob/2fc666a7bcdcf7b80624926413bdc2013849e728/Dockerfile#L8",
-      "status": "✝ Deceased",
-      "countdown": "Died 579 days ago",
+      "status": "✝ DECEASED",
+      "countdown": "Died 582 days ago",
       "notices": 5
+    },
+    {
+      "name": "Patitas Vet: no evaluable versions, with the empty state in English and Spanish",
+      "ok": true,
+      "en-US": {
+        "empty": "We found no versions Obituario can evaluate in the scanned files.",
+        "source": "github.com/Dictadoor/veterinaria-patitas-vet at commit ac8c8ee, 5 files read",
+        "notices": 0
+      },
+      "es-ES": {
+        "empty": "No encontramos versiones que Obituario pueda evaluar en los archivos analizados.",
+        "source": "github.com/Dictadoor/veterinaria-patitas-vet en el commit ac8c8ee, 5 archivos leídos",
+        "notices": 0
+      }
+    },
+    {
+      "name": "Ubuntu 22.04 plan: migrate before 2027-06-01, same day count as the countdown, ESM kept separate",
+      "ok": true,
+      "countdown": "180 days remain",
+      "basis": "The countdown runs to the end of standard security maintenance, as listed by endoflife.date. Expanded Security Maintenance is separate coverage through an Ubuntu Pro subscription.",
+      "plan": "⚠️ ubuntu 22.04 reaches the end of standard security maintenance on 2027-06-01 (180 days remain)\n\nWHERE ubuntu 22.04 is scheduled to reach the end of standard security maintenance on 2027-06-01, the developer SHALL complete migration to ubuntu 26.04 before 2027-06-01.\n\nWHEN the upgrade to ubuntu 26.04 is made, the developer SHALL test the application on ubuntu 26.04 before deploying the updated image.\n\nClassified endangered: 365 days or fewer remain before this date. Schedule the upgrade so it ships before the deadline. Expanded Security Maintenance (ESM) through an Ubuntu Pro subscription continues until 2032-04-21. It extends security coverage but does not move the deadline above. Source: https://endoflife.date/ubuntu"
     },
     {
       "name": "SHA deep link scans that commit, keeps /tree/<sha> in the URL, and a reload scans the same commit",
       "ok": true,
-      "link": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario/tree/e445536022e2147dcaeee0b5d8317bbfe839d1af",
+      "link": "http://localhost:4173/obituario/?repo=Dictadoor/obituario/tree/e445536022e2147dcaeee0b5d8317bbfe839d1af",
       "first": "github.com/Dictadoor/obituario at commit e445536, 59 files read",
       "second": "github.com/Dictadoor/obituario at commit e445536, 59 files read",
-      "urlAfterScan": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario/tree/e445536022e2147dcaeee0b5d8317bbfe839d1af",
-      "urlAfterReload": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario/tree/e445536022e2147dcaeee0b5d8317bbfe839d1af"
+      "urlAfterScan": "http://localhost:4173/obituario/?repo=Dictadoor/obituario/tree/e445536022e2147dcaeee0b5d8317bbfe839d1af",
+      "urlAfterReload": "http://localhost:4173/obituario/?repo=Dictadoor/obituario/tree/e445536022e2147dcaeee0b5d8317bbfe839d1af"
     },
     {
       "name": "?repo= deep link scans the repository without any click",
       "ok": true,
-      "deepLink": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario",
-      "elapsedMs": 8478,
-      "source": "github.com/Dictadoor/obituario at commit 67960a2, 108 files read",
+      "deepLink": "http://localhost:4173/obituario/?repo=Dictadoor/obituario",
+      "elapsedMs": 8698,
+      "source": "github.com/Dictadoor/obituario at commit 6c54d3b, 108 files read",
       "field": "https://github.com/Dictadoor/obituario",
-      "url": "https://dictadoor.github.io/obituario/?repo=Dictadoor/obituario"
+      "url": "http://localhost:4173/obituario/?repo=Dictadoor/obituario"
     },
     {
       "name": "GitHub scan completed in the browser",
       "ok": true,
-      "elapsedMs": 4925,
+      "elapsedMs": 5579,
       "alertText": null,
-      "sourceText": "github.com/Dictadoor/obituario at commit 67960a2, 108 files read",
+      "sourceText": "github.com/Dictadoor/obituario at commit 6c54d3b, 108 files read",
       "notices": 38
     },
     {
       "name": "line links are pinned to a commit SHA",
       "ok": true,
-      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/67960a2bc1f62e266a61640c02d2aeeaf2ab7bec/tests/fixtures/sample-repo/package.json#L5"
+      "firstLineLink": "https://github.com/Dictadoor/obituario/blob/6c54d3b91fc7b35b02f29ee8675dcc3ebe8dcd85/tests/fixtures/sample-repo/.github/workflows/ci.yml#L10"
     },
     {
       "name": "contacted api.github.com, raw.githubusercontent.com and endoflife.date",
       "ok": true,
       "hostCounts": {
         "api.github.com": 3,
-        "dictadoor.github.io": 3,
         "endoflife.date": 25,
+        "localhost:4173": 11,
         "raw.githubusercontent.com": 108
       }
     },
@@ -193,7 +214,7 @@
       "otherErrors": []
     }
   ],
-  "browserVersion": "158.0.8127.37",
-  "finishedAt": "2026-11-30T07:42:27.753Z",
+  "browserVersion": "158.0.8127.89",
+  "finishedAt": "2026-12-03T03:27:51.787Z",
   "passed": true
 }

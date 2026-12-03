@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 140">
+  <!-- Placeholder jack-o'-lantern for the bottom-right corner of the press. Replace with your own art. -->
+  <defs>
+    <radialGradient id="body" cx="45%" cy="40%" r="65%">
+      <stop offset="0" stop-color="#e98a2e"/>
+      <stop offset="0.7" stop-color="#b9561a"/>
+      <stop offset="1" stop-color="#6e2a0b"/>
+    </radialGradient>
+    <radialGradient id="fire" cx="50%" cy="50%" r="60%">
+      <stop offset="0" stop-color="#fff0a8"/>
+      <stop offset="1" stop-color="#f08a24"/>
+    </radialGradient>
+  </defs>
+  <path d="M76 30 C74 18 78 8 90 4 C92 10 86 16 86 30 Z" fill="#4a3a16" stroke="#21180a" stroke-width="2"/>
+  <path d="M88 10 C100 4 112 10 116 20 C106 16 98 16 92 20" fill="none" stroke="#4d5a1e" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="80" cy="84" rx="72" ry="52" fill="url(#body)" stroke="#3a1606" stroke-width="2.5"/>
+  <g fill="none" stroke="#6e2a0b" stroke-width="2.5" opacity="0.8">
+    <path d="M80 32 C66 50 64 118 80 136"/>
+    <path d="M80 32 C94 50 96 118 80 136"/>
+    <path d="M50 38 C30 58 30 112 50 130"/>
+    <path d="M110 38 C130 58 130 112 110 130"/>
+  </g>
+  <g fill="url(#fire)" stroke="#3a1606" stroke-width="2">
+    <path d="M40 74 L58 56 L66 80 Z"/>
+    <path d="M120 74 L102 56 L94 80 Z"/>
+    <path d="M74 86 L80 76 L86 86 Z"/>
+    <path d="M32 96 Q80 132 128 96 L118 100 L112 92 L104 104 L96 96 L88 108 L80 98 L72 108 L64 96 L56 104 L48 92 L42 100 Z"/>
+  </g>
+</svg>

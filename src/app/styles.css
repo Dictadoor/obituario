@@ -1,31 +1,46 @@
 /*
- * Obituario – candlelit broadsheet.
+ * Obituario – the haunted printing press.
  *
- * All colours are the custom properties below. tests/unit/contrast.test.ts
- * reads this block and checks every text/background pair against WCAG 2.1 AA
- * (4.5:1 for text). Status is always shown as a word plus a glyph, never by
- * colour alone. No web fonts are loaded, so the page works offline.
+ * Worn iron frame and nameplate, a wooden type case for the controls, and an
+ * aged sheet feeding out from under the roller. All colours are the custom
+ * properties below. tests/app/contrast.test.ts reads this block and checks
+ * every text/background pair against WCAG 2.1 AA (4.5:1 for text). Status is
+ * always a word plus a glyph, never colour alone. Textures and illustrations
+ * are decoration only: every surface keeps a solid colour underneath, so text
+ * contrast never depends on them. Illustration files are listed in
+ * src/app/decor/assets.ts. No web fonts are loaded, so the page works offline.
  */
 
 :root {
-  --night: #120d09;
-  --night-raised: #1d1610;
-  --candle: #f0c674;
+  --night: #0d0906;
+  --iron: #221a14;
+  --iron-raised: #2f251d;
+  --iron-edge: #6a5240;
+  --wood: #2a1c12;
+  --wood-raised: #3a2718;
+  --brass: #c9a25a;
+  --cream: #f1e4c3;
   --smoke: #cbb89a;
-  --paper: #f3e9d2;
-  --paper-deep: #e8dabb;
-  --ink: #1f1813;
-  --ink-muted: #4a3f35;
+  --candle: #f0c674;
+  --paper: #efe2c2;
+  --paper-deep: #e3d1a9;
+  --field: #fbf4e2;
+  --ink: #1e1611;
+  --ink-muted: #4a3d31;
   --rule: #8a7660;
   --link: #5a2a82;
   --focus: #5a2a82;
-  --field: #fffaf0;
+  --focus-on-iron: #f0c674;
+  --plate-red: #8c1c17;
+  --plate-red-deep: #6b130f;
   --status-dead: #7a1212;
   --status-critical: #8a3300;
   --status-endangered: #6b5000;
   --status-alive: #1d5a34;
   --status-unknown: #4a4540;
 
+  /* Wood-type display face: whatever heavy slab the system has, then bold serifs. */
+  --display: 'Rockwell Extra Bold', 'Rockwell', 'Clarendon', 'Roboto Slab', 'Bookman Old Style', Georgia, serif;
   --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman', serif;
   --mono: ui-monospace, 'Cascadia Code', Menlo, Consolas, monospace;
 
@@ -47,7 +62,8 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 60rem 40rem at 50% -10rem, rgb(240 198 116 / 0.18), transparent 70%),
+    radial-gradient(ellipse 50rem 32rem at 15% 10%, rgb(240 160 64 / 0.16), transparent 70%),
+    radial-gradient(ellipse 70rem 40rem at 60% 120%, rgb(120 40 10 / 0.18), transparent 70%),
     var(--night);
   color: var(--smoke);
   font-family: var(--serif);
@@ -65,14 +81,14 @@ a {
 }
 
 .page {
-  padding: clamp(0.5rem, 3vw, 2.5rem);
+  padding: clamp(0.25rem, 2.5vw, 2rem);
 }
 
 .skip-link {
   position: absolute;
   left: 0.75rem;
   top: -4rem;
-  z-index: 10;
+  z-index: 20;
   padding: 0.5rem 0.75rem;
   background: var(--candle);
   color: var(--night);
@@ -84,23 +100,149 @@ a {
   outline-color: var(--candle);
 }
 
-.sheet {
-  max-width: 72rem;
+/* ── The press: worn iron frame ───────────────────────────── */
+
+.press {
+  --focus: var(--focus-on-iron);
+  position: relative;
+  max-width: 82rem;
   margin: 0 auto;
-  background: var(--paper);
-  color: var(--ink);
-  border: 1px solid var(--rule);
-  box-shadow: 0 0 4rem rgb(240 198 116 / 0.12), 0 1.5rem 3rem rgb(0 0 0 / 0.55);
-  padding: clamp(1rem, 4vw, 3rem);
+  padding: clamp(0.5rem, 2.2vw, 1.75rem);
+  color: var(--smoke);
+  background-color: var(--iron);
+  background-image:
+    var(--decor-grain, none),
+    radial-gradient(ellipse at 20% 0%, rgb(255 210 140 / 0.07), transparent 60%),
+    linear-gradient(160deg, rgb(120 70 30 / 0.22), transparent 40%, rgb(90 50 20 / 0.18) 70%, transparent),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.08) 0 2px, transparent 2px 7px);
+  border: 3px solid #120c08;
+  border-radius: 0.6rem;
+  box-shadow:
+    inset 0 0 0 2px var(--iron-edge),
+    inset 0 0 2.5rem rgb(0 0 0 / 0.75),
+    0 0 5rem rgb(240 160 64 / 0.08),
+    0 1.5rem 3rem rgb(0 0 0 / 0.6);
 }
 
-/* ── Masthead ─────────────────────────────────────────────── */
+/* Illustrations sit above the frame but never take clicks. Their layer is clipped, the content is not. */
+.press__decor {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+  border-radius: inherit;
+}
+
+.press__filters {
+  position: absolute;
+}
+
+.decor {
+  display: block;
+  user-select: none;
+}
+
+.decor[hidden] {
+  display: none;
+}
+
+.decor--cobweb-left,
+.decor--cobweb-right {
+  position: absolute;
+  top: 0;
+  width: clamp(3.5rem, 13vw, 10rem);
+  height: auto;
+  opacity: 0.8;
+}
+
+.decor--cobweb-left { left: 0; }
+.decor--cobweb-right { right: 0; }
+
+.decor--pumpkin {
+  position: absolute;
+  right: clamp(0.25rem, 1vw, 0.75rem);
+  bottom: clamp(0.25rem, 1vw, 0.75rem);
+  width: clamp(2.75rem, 7vw, 6rem);
+  height: auto;
+  filter: drop-shadow(0 0 0.75rem rgb(240 138 36 / 0.45));
+}
+
+/* ── Nameplate ────────────────────────────────────────────── */
 
 .masthead {
+  position: relative;
+  z-index: 1;
+  margin-bottom: clamp(0.75rem, 2vw, 1.25rem);
+}
+
+.nameplate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.25rem, 1.5vw, 1rem);
+  margin: 0 auto;
+  max-width: 60rem;
+  /* The side padding keeps the rivets clear of the text. */
+  padding: clamp(0.5rem, 1.6vw, 1rem) clamp(1.75rem, 3vw, 2.5rem);
+  background-color: var(--iron-raised);
+  /* Bevelled cast plate with four rivets. */
+  background-image:
+    radial-gradient(circle at 1.1rem 50%, var(--brass) 0 0.32rem, #3d2a12 0.33rem 0.42rem, transparent 0.43rem),
+    radial-gradient(circle at calc(100% - 1.1rem) 50%, var(--brass) 0 0.32rem, #3d2a12 0.33rem 0.42rem, transparent 0.43rem),
+    var(--decor-grain, none),
+    linear-gradient(180deg, rgb(255 255 255 / 0.06), transparent 35%, rgb(0 0 0 / 0.35));
+  border: 2px solid #0e0906;
+  border-radius: 0.5rem;
+  box-shadow:
+    inset 0 2px 0 rgb(255 230 190 / 0.12),
+    inset 0 -3px 0 rgb(0 0 0 / 0.55),
+    inset 0 0 0 4px rgb(106 82 64 / 0.55),
+    0 0.4rem 0.8rem rgb(0 0 0 / 0.55);
+}
+
+.nameplate__plate {
+  min-width: 0;
   text-align: center;
-  border-bottom: 4px double var(--ink);
-  padding-bottom: 1rem;
-  margin-bottom: 1.5rem;
+}
+
+.nameplate__title {
+  margin: 0;
+  font-family: var(--display);
+  font-weight: 800;
+  /* Sized so the nine letters stay on one line down to 320 px. */
+  font-size: clamp(1.6rem, 8.2vw, 5.5rem);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cream);
+  text-shadow: 0 2px 0 #000, 0 0 1.25rem rgb(240 198 116 / 0.18);
+  filter: url(#rough-ink);
+  overflow-wrap: anywhere;
+}
+
+.nameplate__tagline {
+  margin: 0.35rem 0 0;
+  font-style: italic;
+  color: var(--smoke);
+  font-size: clamp(0.875rem, 1.8vw, 1.0625rem);
+}
+
+.decor--flourish {
+  flex: 0 0 auto;
+  width: clamp(2.5rem, 9vw, 8rem);
+  height: auto;
+}
+
+.decor--flourish-right {
+  transform: scaleX(-1);
+}
+
+/* On narrow screens the nameplate gives its full width to the title. */
+@media (max-width: 40rem) {
+  .decor--flourish {
+    display: none;
+  }
 }
 
 .masthead__bar {
@@ -109,37 +251,24 @@ a {
   gap: 0.5rem 1rem;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid var(--rule);
-  padding-bottom: 0.5rem;
+  max-width: 60rem;
+  margin: 0.6rem auto 0;
+  padding: 0.35rem 0.75rem;
   font-size: 0.875rem;
-  color: var(--ink-muted);
+  color: var(--smoke);
+  border-top: 1px solid var(--iron-edge);
+  border-bottom: 1px solid var(--iron-edge);
 }
 
 .masthead__edition {
   margin: 0;
   font-variant: small-caps;
-  letter-spacing: 0.05em;
-}
-
-.masthead__title {
-  margin: 0.75rem 0 0.25rem;
-  font-size: clamp(2.25rem, 9vw, 5rem);
-  line-height: 1;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  font-variant: small-caps;
-}
-
-.masthead__tagline {
-  margin: 0;
-  font-style: italic;
-  color: var(--ink-muted);
-  font-size: clamp(1rem, 2.6vw, 1.25rem);
+  letter-spacing: 0.06em;
 }
 
 .lang {
   display: inline-flex;
-  border: 1px solid var(--ink);
+  border: 2px solid #0e0906;
 }
 
 .lang__button {
@@ -155,18 +284,87 @@ a {
 }
 
 .lang__button[aria-pressed='true'] {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--plate-red);
+  color: var(--cream);
+}
+
+/* ── The bed: type case on the left, sheet on the right ──── */
+
+.press__bed {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: clamp(0.75rem, 2vw, 1.5rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.press__bed:focus {
+  outline: none;
+}
+
+@media (min-width: 56rem) {
+  .press__bed {
+    grid-template-columns: minmax(17rem, 23rem) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  /* Keep the controls in reach beside a long edition. */
+  .cabinet {
+    position: sticky;
+    top: 1rem;
+  }
+
+  /*
+   * Desktop rhythm: every scan action, including the demo, sits above the
+   * fold of a 1280 × 800 window. scripts/a11y-check.mjs measures this.
+   */
+  .page {
+    padding: 1rem;
+  }
+
+  .press {
+    padding: 1rem 1.5rem 1.5rem;
+  }
+
+  .nameplate {
+    padding-block: 0.6rem;
+  }
+
+  .nameplate__title {
+    font-size: min(8.2vw, 4.75rem);
+  }
+
+  .masthead {
+    margin-bottom: 0.75rem;
+  }
+
+  .cabinet__shelf {
+    min-height: 0;
+    margin-bottom: 0.75rem;
+  }
+
+  .decor--candle {
+    width: 4rem;
+  }
+
+  .cabinet .section-title {
+    line-height: 1.2;
+    padding-bottom: 0.25rem;
+  }
+
+  .intake {
+    gap: 0.85rem;
+  }
 }
 
 /* ── Shared ───────────────────────────────────────────────── */
 
 .section-title {
   margin: 0 0 0.75rem;
-  font-size: clamp(1.25rem, 3.5vw, 1.75rem);
-  font-variant: small-caps;
-  letter-spacing: 0.03em;
-  border-bottom: 1px solid var(--ink);
+  font-family: var(--display);
+  font-size: clamp(1.2rem, 3vw, 1.6rem);
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid currentColor;
 }
 
 .field-label {
@@ -181,32 +379,50 @@ a {
   color: var(--ink-muted);
 }
 
+/* Riveted plates. Cream by default; the primary action is a red-ink plate. */
 .button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 2.75rem;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.6rem;
   font: inherit;
   font-weight: 700;
   border: 2px solid var(--ink);
-  background: var(--paper);
+  border-radius: 0.3rem;
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(circle at 0.65rem 50%, #8a6420 0 0.17rem, transparent 0.2rem),
+    radial-gradient(circle at calc(100% - 0.65rem) 50%, #8a6420 0 0.17rem, transparent 0.2rem),
+    linear-gradient(180deg, rgb(255 255 255 / 0.25), transparent 45%, rgb(0 0 0 / 0.08));
   color: var(--ink);
   cursor: pointer;
   text-align: center;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.45);
 }
 
 .button:hover:not(:disabled) {
-  background: var(--paper-deep);
+  background-color: var(--paper-deep);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.45);
 }
 
 .button--primary {
-  background: var(--ink);
-  color: var(--paper);
+  background-color: var(--plate-red);
+  background-image:
+    radial-gradient(circle at 0.65rem 50%, var(--brass) 0 0.17rem, transparent 0.2rem),
+    radial-gradient(circle at calc(100% - 0.65rem) 50%, var(--brass) 0 0.17rem, transparent 0.2rem),
+    linear-gradient(180deg, rgb(255 255 255 / 0.12), transparent 45%, rgb(0 0 0 / 0.2));
+  border-color: #2c0907;
+  color: var(--cream);
 }
 
 .button--primary:hover:not(:disabled) {
-  background: var(--ink-muted);
+  background-color: var(--plate-red-deep);
 }
 
 .button:disabled,
@@ -221,11 +437,79 @@ fieldset:disabled .button {
   outline-offset: 3px;
 }
 
-/* ── Intake ───────────────────────────────────────────────── */
+/* ── Type case (controls) ─────────────────────────────────── */
+
+.cabinet {
+  position: relative;
+  padding: clamp(0.75rem, 2vw, 1.25rem);
+  color: var(--cream);
+  background-color: var(--wood);
+  background-image:
+    var(--decor-grain, none),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.12) 0 1px, transparent 1px 9px, rgb(255 220 170 / 0.03) 9px 10px, transparent 10px 17px),
+    linear-gradient(180deg, var(--wood-raised), var(--wood) 30%);
+  border: 3px solid #140d08;
+  border-radius: 0.4rem;
+  box-shadow: inset 0 0 0 2px rgb(106 82 64 / 0.6), inset 0 0 2rem rgb(0 0 0 / 0.6);
+}
+
+/* The shelf at the top of the case: the candle and a framed print. */
+.cabinet__shelf {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  min-height: 5rem;
+  margin: -0.25rem -0.25rem 1rem;
+  padding: 0 0.5rem 0.4rem;
+  border-bottom: 0.5rem solid var(--wood-raised);
+  box-shadow: 0 0.35rem 0.5rem -0.2rem rgb(0 0 0 / 0.7);
+}
+
+/* Candlelight spilling onto the shelf. Decorative; the colours underneath stay solid. */
+.cabinet__shelf::before {
+  content: '';
+  position: absolute;
+  left: -1.5rem;
+  bottom: -2rem;
+  width: 14rem;
+  height: 12rem;
+  background: radial-gradient(circle at 30% 40%, rgb(255 190 90 / 0.28), transparent 65%);
+  pointer-events: none;
+}
+
+.decor--candle {
+  position: relative;
+  width: clamp(2.75rem, 9vw, 4.5rem);
+  height: auto;
+  transform-origin: 50% 85%;
+}
+
+.decor--cat-print {
+  position: relative;
+  width: clamp(3rem, 10vw, 4.75rem);
+  height: auto;
+  transform: rotate(-3deg);
+  box-shadow: 0.2rem 0.3rem 0.5rem rgb(0 0 0 / 0.55);
+}
+
+.cabinet .section-title {
+  color: var(--cream);
+  border-bottom-color: var(--iron-edge);
+}
+
+.cabinet .field-label,
+.cabinet legend {
+  color: var(--cream);
+}
+
+.cabinet .hint {
+  color: var(--smoke);
+}
 
 .intake {
   display: grid;
-  gap: 1.25rem;
+  gap: 1rem;
 }
 
 .intake__row {
@@ -234,29 +518,53 @@ fieldset:disabled .button {
   gap: 0.5rem;
 }
 
+.intake__row--github {
+  flex-direction: column;
+}
+
 .intake__row input[type='text'] {
-  flex: 1 1 16rem;
+  width: 100%;
   min-width: 0;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
-  font: inherit;
+  font-family: var(--mono);
+  font-size: 0.9375rem;
   color: var(--ink);
   background: var(--field);
-  border: 2px solid var(--ink);
+  border: 2px solid #140d08;
+  border-radius: 0.25rem;
+  box-shadow: inset 0 0 0 3px rgb(201 162 90 / 0.45), inset 0 2px 4px rgb(0 0 0 / 0.25);
 }
 
 .intake__row input[type='text']::placeholder {
   color: var(--ink-muted);
 }
 
+.intake__row--github .button--primary {
+  width: 100%;
+  min-height: 3.25rem;
+  font-family: var(--display);
+  font-size: clamp(1.15rem, 2.6vw, 1.4rem);
+  letter-spacing: 0.04em;
+}
+
+.intake__demo .button {
+  width: 100%;
+}
+
 .intake__local {
-  border: 1px solid var(--rule);
+  border: 1px solid var(--iron-edge);
+  border-radius: 0.25rem;
   margin: 0;
-  padding: 0.75rem 1rem 1rem;
+  padding: 0.75rem 0.9rem 0.9rem;
 }
 
 .intake__local legend {
   padding: 0 0.25rem;
+}
+
+.intake__row--files .button {
+  flex: 1 1 7rem;
 }
 
 .visually-hidden-file {
@@ -273,11 +581,121 @@ fieldset:disabled .button {
   cursor: pointer;
 }
 
+/* ── The sheet under the roller ───────────────────────────── */
+
+.edition {
+  min-width: 0;
+  --focus: #5a2a82;
+}
+
+.roller {
+  position: relative;
+  height: clamp(1.1rem, 2.4vw, 1.6rem);
+  margin: 0 -0.5rem -0.35rem;
+  z-index: 2;
+  border-radius: 1rem;
+  border: 2px solid #0b0705;
+  background-image:
+    linear-gradient(180deg, rgb(255 220 170 / 0.25), transparent 30%, rgb(0 0 0 / 0.55) 75%),
+    repeating-linear-gradient(90deg, #4a2f1c 0 18px, #3a2414 18px 20px, #5a3a24 20px 36px);
+  background-size: 100% 100%, 36px 100%;
+  box-shadow: 0 0.35rem 0.6rem rgb(0 0 0 / 0.6);
+}
+
+.stage {
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(18rem, 50vh, 34rem);
+  padding: clamp(1rem, 3vw, 2.25rem) clamp(0.85rem, 3vw, 2.5rem) clamp(1.25rem, 3vw, 2.5rem);
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(ellipse at 85% 12%, rgb(150 100 40 / 0.16), transparent 40%),
+    radial-gradient(ellipse at 10% 90%, rgb(140 90 30 / 0.14), transparent 45%),
+    radial-gradient(circle at 70% 70%, rgb(120 80 30 / 0.07) 0 3rem, transparent 3.2rem);
+  border-radius: 0 0 0.35rem 0.35rem;
+  box-shadow:
+    inset 0 1.2rem 1rem -1rem rgb(0 0 0 / 0.6),
+    inset 0 0 3rem rgb(120 80 30 / 0.35),
+    0 0.6rem 1.2rem rgb(0 0 0 / 0.55);
+}
+
+/* Grain over the paper, under the text. */
+.stage::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--decor-grain, none);
+  opacity: 0.55;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.decor--engraving {
+  width: min(100%, 26rem);
+  height: auto;
+  margin: 0 auto 0.5rem;
+  opacity: 0.92;
+}
+
 .status-line {
   min-height: 1.5em;
-  margin: 1rem 0;
+  margin: 0 0 0.75rem;
   font-style: italic;
+  text-align: center;
   color: var(--ink-muted);
+}
+
+.stage__idle {
+  max-width: 34rem;
+  margin: 0 auto;
+  text-align: center;
+  border-top: 3px double var(--ink);
+  border-bottom: 3px double var(--ink);
+  padding: 1rem 0;
+}
+
+.stage__idle p {
+  margin: 0.5rem 0;
+}
+
+.stage__idle-title {
+  font-family: var(--display);
+  font-size: clamp(1.35rem, 3.6vw, 2.1rem);
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+/* Type being set while a scan runs. Decorative; the status line above says what is happening. */
+.typeset {
+  display: grid;
+  gap: 0.85rem;
+  max-width: 34rem;
+  margin: 1rem auto;
+}
+
+.typeset__line {
+  display: block;
+  height: 0.8rem;
+  border-radius: 0.2rem;
+  background: repeating-linear-gradient(90deg, var(--ink-muted) 0 0.6rem, transparent 0.6rem 0.8rem);
+  opacity: 0.45;
+  transform-origin: left center;
+}
+
+.typeset__line--head {
+  height: 1.8rem;
+  width: 70%;
+  margin: 0 auto 0.5rem;
+  background: var(--ink);
+  opacity: 0.6;
+  transform-origin: center;
+}
+
+.typeset__line--short {
+  width: 60%;
 }
 
 .alert {
@@ -287,6 +705,7 @@ fieldset:disabled .button {
   margin: 1rem 0;
   color: var(--status-dead);
   font-weight: 700;
+  background: var(--paper);
 }
 
 .alert p {
@@ -300,6 +719,7 @@ fieldset:disabled .button {
   padding: 0.75rem 1rem 1rem;
   margin: 1rem 0;
   overflow-wrap: anywhere;
+  background: var(--paper);
 }
 
 .question p {
@@ -312,37 +732,46 @@ fieldset:disabled .button {
   gap: 0.5rem;
 }
 
-/* ── Notices ──────────────────────────────────────────────── */
+/* ── The printed edition ──────────────────────────────────── */
 
-.notices {
-  margin-top: 1.5rem;
+.notices__head {
+  text-align: center;
+}
+
+.notices__title {
+  border-bottom: 0;
+  margin-bottom: 0.25rem;
 }
 
 .notices__head p {
-  margin: 0.25rem 0;
+  margin: 0.15rem 0;
   color: var(--ink-muted);
+  overflow-wrap: anywhere;
 }
 
 .tally {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  justify-content: center;
+  gap: 0.4rem 0.6rem;
   list-style: none;
-  padding: 0;
-  margin: 1rem 0 1.5rem;
+  padding: 0.5rem 0;
+  margin: 0.75rem 0 1.25rem;
+  border-top: 3px double var(--ink);
+  border-bottom: 1px solid var(--ink);
 }
 
 .tally__item {
   display: inline-flex;
   align-items: baseline;
-  gap: 0.4rem;
-  padding: 0.35rem 0.75rem;
-  border: 1px solid currentColor;
+  gap: 0.35rem;
+  padding: 0.2rem 0.55rem;
   font-weight: 700;
 }
 
 .tally__count {
-  font-size: 1.25rem;
+  font-family: var(--display);
+  font-size: 1.2rem;
 }
 
 .notices__list {
@@ -350,31 +779,65 @@ fieldset:disabled .button {
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  gap: 0 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+}
+
+.notices__list > li {
+  min-width: 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.notices__list > .notices__lead {
+  grid-column: 1 / -1;
+  border-bottom: 3px double var(--ink);
+  margin-bottom: 0.5rem;
 }
 
 .notices__empty {
+  max-width: 34rem;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.notices__empty-title {
+  font-family: var(--display);
+  font-size: clamp(1.2rem, 3vw, 1.5rem);
+  line-height: 1.25;
+}
+
+.notice__basis {
+  margin: 0.1rem 0 0;
+  font-size: 0.875rem;
   font-style: italic;
+  color: var(--ink-muted) !important;
 }
 
 .notices__again {
   margin-top: 1.5rem;
+  text-align: center;
 }
 
 .notice {
   height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  padding: 1rem;
-  border-top: 3px solid currentColor;
-  border-bottom: 1px solid var(--rule);
-  background: var(--paper);
+  gap: 0.3rem;
+  padding: 0.9rem 0 1rem;
 }
 
-.notice > :not(.notice__status) {
+/* Body text is ink; the status line and countdown keep their status colour, and buttons keep their own. */
+.notice > :not(.notice__status):not(.notice__countdown):not(.button) {
   color: var(--ink);
+}
+
+.notice__kicker {
+  margin: 0;
+  font-variant: small-caps;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  color: var(--ink-muted) !important;
+  text-align: center;
 }
 
 .notice__status {
@@ -384,9 +847,26 @@ fieldset:disabled .button {
   letter-spacing: 0.06em;
 }
 
+/* Genuinely expired versions get a red ink stamp. */
+.status--dead .notice__status {
+  align-self: flex-start;
+  padding: 0.05rem 0.6rem 0.15rem;
+  font-family: var(--display);
+  font-variant: normal;
+  font-size: 1.05rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border: 3px double currentColor;
+  border-radius: 0.3rem;
+  transform: rotate(-4deg);
+  transform-origin: left center;
+  filter: url(#rough-ink);
+}
+
 .notice__title {
   margin: 0;
-  font-size: 1.375rem;
+  font-family: var(--display);
+  font-size: 1.3rem;
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
@@ -398,20 +878,40 @@ fieldset:disabled .button {
 }
 
 .notice__countdown {
-  margin: 0.25rem 0;
+  margin: 0.15rem 0;
   font-weight: 700;
 }
 
-.notice__facts {
-  margin: 0;
-  display: grid;
-  gap: 0.35rem;
+/* An upcoming end of life is the headline of its notice. */
+.notice__countdown--headline {
+  font-family: var(--display);
+  font-size: clamp(1.45rem, 3.2vw, 1.9rem);
+  line-height: 1.1;
+  filter: url(#rough-ink);
 }
 
-.notice__facts > div {
+.notice__facts {
+  margin: 0.35rem 0 0;
   display: grid;
-  grid-template-columns: minmax(7rem, auto) 1fr;
+  gap: 0.3rem;
+}
+
+.notice__fact {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, auto) 1fr;
   gap: 0.5rem;
+}
+
+/* On narrow sheets each label sits above its value. */
+@media (max-width: 30rem) {
+  .notice__fact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .notice__fact + .notice__fact {
+    margin-top: 0.15rem;
+  }
 }
 
 .notice__facts dt {
@@ -423,6 +923,11 @@ fieldset:disabled .button {
   overflow-wrap: anywhere;
 }
 
+/* The exact file and line, set in bold type. */
+.notice__fact--where dd {
+  font-weight: 700;
+}
+
 .notice__locations {
   list-style: none;
   margin: 0;
@@ -431,12 +936,35 @@ fieldset:disabled .button {
 
 code {
   font-family: var(--mono);
-  font-size: 0.875em;
+  font-size: 0.9em;
 }
 
 .notice__plan {
-  margin-top: auto;
+  margin-top: 0.75rem;
   align-self: flex-start;
+}
+
+/* The lead story: centred, with the countdown set large. */
+.notice--lead {
+  text-align: center;
+  align-items: center;
+}
+
+.notice--lead .notice__countdown--headline {
+  font-size: clamp(2rem, 6.5vw, 3.75rem);
+}
+
+.notice--lead .notice__title {
+  font-size: clamp(1.35rem, 3.4vw, 2rem);
+}
+
+.notice--lead .notice__facts {
+  width: min(100%, 30rem);
+  text-align: left;
+}
+
+.notice--lead .notice__plan {
+  align-self: center;
 }
 
 .status--dead { color: var(--status-dead); }
@@ -448,16 +976,20 @@ code {
 /* ── Migration dialog ─────────────────────────────────────── */
 
 .plan {
+  --focus: #5a2a82;
   width: min(44rem, calc(100vw - 1.5rem));
   max-height: calc(100vh - 2rem);
   padding: 0;
-  border: 1px solid var(--rule);
-  background: var(--paper);
+  border: 3px solid var(--iron);
+  border-radius: 0.3rem;
+  background-color: var(--paper);
+  background-image: var(--decor-grain, none);
   color: var(--ink);
+  box-shadow: 0 0 0 2px var(--iron-edge), 0 1.5rem 3rem rgb(0 0 0 / 0.7);
 }
 
 .plan::backdrop {
-  background: rgb(18 13 9 / 0.8);
+  background: rgb(13 9 6 / 0.82);
 }
 
 .plan__sheet {
@@ -466,6 +998,7 @@ code {
 
 .plan__title {
   margin: 0;
+  font-family: var(--display);
   font-size: 1.5rem;
   overflow-wrap: anywhere;
 }
@@ -501,11 +1034,14 @@ code {
 /* ── Colophon ─────────────────────────────────────────────── */
 
 .colophon {
-  margin-top: 2rem;
-  padding-top: 1rem;
-  border-top: 4px double var(--ink);
+  position: relative;
+  z-index: 1;
+  margin-top: clamp(1rem, 2.5vw, 1.75rem);
+  /* Leave the corners to the illustrations. */
+  padding: 0.85rem clamp(3rem, 9vw, 7.5rem) 0.25rem;
+  border-top: 1px solid var(--iron-edge);
   font-size: 0.9375rem;
-  color: var(--ink-muted);
+  color: var(--smoke);
   text-align: center;
 }
 
@@ -513,33 +1049,70 @@ code {
   margin: 0.25rem 0;
 }
 
-/* ── Candlelight ──────────────────────────────────────────── */
-
-.masthead__candle {
-  display: inline-block;
-}
+/* ── Motion: candlelight, the press at work, the sheet coming out ── */
 
 @media (prefers-reduced-motion: no-preference) {
-  .masthead__candle {
-    animation: flicker 3.2s ease-in-out infinite;
+  .decor--candle {
+    animation: flicker 3.4s ease-in-out infinite;
+  }
+
+  .roller--turning {
+    animation: roll 0.8s linear infinite;
+  }
+
+  .typeset__line {
+    animation: set-type 1.4s ease-in-out infinite alternate;
+  }
+
+  .typeset__line:nth-child(2) { animation-delay: 0.15s; }
+  .typeset__line:nth-child(3) { animation-delay: 0.3s; }
+  .typeset__line:nth-child(4) { animation-delay: 0.45s; }
+  .typeset__line:nth-child(5) { animation-delay: 0.6s; }
+
+  /* The printed sheet feeds out from under the roller. No opacity change, so text contrast never dips. */
+  .printed {
+    animation: feed 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   }
 
   @keyframes flicker {
-    0%, 100% { opacity: 1; transform: rotate(0deg); }
-    40% { opacity: 0.82; transform: rotate(-2deg); }
-    60% { opacity: 0.95; transform: rotate(1.5deg); }
+    0%, 100% { filter: brightness(1); transform: rotate(0deg); }
+    30% { filter: brightness(0.88); transform: rotate(-1.5deg); }
+    55% { filter: brightness(1.08); transform: rotate(1deg); }
+    80% { filter: brightness(0.94); transform: rotate(-0.5deg); }
+  }
+
+  @keyframes roll {
+    to { background-position: 0 0, 36px 0; }
+  }
+
+  @keyframes set-type {
+    from { transform: scaleX(0.25); }
+    to { transform: scaleX(1); }
+  }
+
+  @keyframes feed {
+    from { clip-path: inset(0 0 100% 0); transform: translateY(-1.25rem); }
+    to { clip-path: inset(0 0 0 0); transform: none; }
   }
 }
 
 @media (forced-colors: active) {
   .tally__item,
-  .notice {
+  .notice,
+  .status--dead .notice__status {
     border-color: CanvasText;
+  }
+
+  .press__decor,
+  .cabinet__shelf .decor {
+    display: none;
   }
 }
 
 @media print {
   body { background: #fff; }
-  .sheet { box-shadow: none; border: 0; }
-  .intake, .notices__again, .notice__plan, .lang { display: none; }
+  .press { background: #fff; box-shadow: none; border: 0; }
+  .press__decor, .cabinet, .roller, .notices__again, .notice__plan, .lang, .decor { display: none; }
+  .stage { box-shadow: none; background: #fff; }
+  .stage::before { display: none; }
 }

@@ -40,6 +40,31 @@ export function countdown(finding: Finding, m: Messages): string {
   return m.countdown.remain(days);
 }
 
+/** True when the notice counts down to an end of life that is today or still ahead. */
+export function isUpcoming(finding: Finding): boolean {
+  return finding.status !== 'dead' && finding.status !== 'unknown' && finding.daysUntilEol !== null && finding.daysUntilEol >= 0;
+}
+
+/**
+ * The edition's lead story: the soonest upcoming end of life, or null when
+ * nothing is counting down. Ties go to the name, so the choice is stable.
+ * Expired versions are never the lead; they get stamps instead.
+ */
+export function leadFinding(findings: readonly Finding[]): Finding | null {
+  let lead: Finding | null = null;
+  for (const finding of findings) {
+    if (!isUpcoming(finding)) continue;
+    if (lead === null) {
+      lead = finding;
+      continue;
+    }
+    const days = finding.daysUntilEol as number;
+    const leadDays = lead.daysUntilEol as number;
+    if (days < leadDays || (days === leadDays && findingId(finding) < findingId(lead))) lead = finding;
+  }
+  return lead;
+}
+
 /** Heading of a notice, for example "nodejs 18" or "aws-lambda nodejs18.x". */
 export function findingName(finding: Finding): string {
   return `${finding.artifact.product} ${finding.artifact.cycle}`;

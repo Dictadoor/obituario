@@ -481,6 +481,81 @@ describe('generateMigrationPlan', () => {
     expect(plan).toContain('docs.aws.amazon.com');
   });
 
+  // ─── Copy review regressions ───────────────────────────────────────────────
+
+  // endoflife.date /api/ubuntu/22.04.json, recorded 2026-11-29.
+  const ubuntu2204: EolInfo = {
+    eolDate: '2027-06-01', supportDate: '2024-09-30', extendedSupportDate: '2032-04-21',
+    successor: '26.04', sourceUrl: 'https://endoflife.date/ubuntu',
+  };
+
+  it('endangered: Ubuntu 22.04 with 183 days left must migrate before 2027-06-01, not "within 365 days"', () => {
+    const plan = generateMigrationPlan({
+      product: 'ubuntu', cycle: '22.04', status: 'endangered', eolInfo: ubuntu2204, daysUntilEol: 183, ecosystem: 'docker',
+    });
+    expect(plan).toContain('### ⚠️ `ubuntu 22.04` reaches the end of standard security maintenance on 2027-06-01 (183 days remain)');
+    expect(plan).toContain('the developer SHALL complete migration to **ubuntu 26.04** before `2027-06-01`.');
+    expect(plan).not.toMatch(/within (the next )?365 days/);
+    expect(plan).not.toContain('quarterly');
+    // The 365-day window only explains the classification.
+    expect(plan).toContain('**Classified endangered:** 365 days or fewer remain before this date.');
+  });
+
+  it('endangered: the deadline is the displayed date for every product, whatever the days left', () => {
+    for (const days of [1, 100, 364, 365]) {
+      const plan = generateMigrationPlan({
+        product: 'python', cycle: '3.11', status: 'endangered', daysUntilEol: days,
+        eolInfo: { eolDate: '2027-10-31', successor: '3.14' },
+      });
+      expect(plan, String(days)).toContain('SHALL complete migration to **python 3.14** before `2027-10-31`.');
+      expect(plan, String(days)).toContain(days === 1 ? '(1 day remains)' : `(${days} days remain)`);
+    }
+  });
+
+  it('critical: completes before the date and says it is today when 0 days remain', () => {
+    const plan = generateMigrationPlan({
+      product: 'nodejs', cycle: '20', status: 'critical', daysUntilEol: 0, eolInfo: { eolDate: '2026-04-30', successor: '24' },
+    });
+    expect(plan).toContain('reaches end-of-life on 2026-04-30 (today)');
+    expect(plan).toContain('SHALL complete migration to **nodejs 24** before `2026-04-30`.');
+  });
+
+  it('Ubuntu: keeps ESM apart from the standard deadline and cites the source', () => {
+    const plan = generateMigrationPlan({ product: 'ubuntu', cycle: '22.04', status: 'endangered', eolInfo: ubuntu2204, daysUntilEol: 183 });
+    expect(plan).toContain('Expanded Security Maintenance (ESM) through an Ubuntu Pro subscription continues until 2032-04-21.');
+    expect(plan).toContain('does not move the deadline above');
+    expect(plan).toContain('> Source: <https://endoflife.date/ubuntu>');
+    expect(plan).not.toContain('2032-04-21`');
+  });
+
+  it('dead: Node.js 18 gets a factual warning, no CVE claim, and a test-before-deploy requirement', () => {
+    const eolInfo: EolInfo = { eolDate: '2025-04-30', supportDate: '2023-10-18', successor: '26', sourceUrl: 'https://endoflife.date/nodejs' };
+    const image = generateMigrationPlan({ product: 'nodejs', cycle: '18', status: 'dead', eolInfo, ecosystem: 'docker' });
+    expect(image).not.toMatch(/CVE|every day/i);
+    expect(image).toContain('> **Warning:** `nodejs 18` reached its end of life on 2025-04-30 according to the cited source. Its maintainers no longer publish fixes for it, security fixes included.');
+    expect(image).toContain('WHEN the upgrade to **nodejs 26** is made,\nthe developer SHALL test the application on **nodejs 26** before deploying the updated image.');
+    const runtime = generateMigrationPlan({ product: 'nodejs', cycle: '18', status: 'dead', eolInfo, ecosystem: 'nodejs' });
+    expect(runtime).toContain('SHALL test the application on **nodejs 26** before deploying the updated build.');
+    expect(runtime.startsWith('### ⚰️ `nodejs 18` is end-of-life')).toBe(true);
+  });
+
+  it('dead: AI models and Lambda runtimes are described by what their source says', () => {
+    const ai = generateMigrationPlan({
+      product: 'openai', cycle: 'text-davinci-003', status: 'dead', ecosystem: 'ai-model', eolInfo: { eolDate: '2024-01-04', successor: 'gpt-4o-mini' },
+    });
+    expect(ai).toContain("was retired on 2024-01-04 according to the provider's deprecation page.");
+    expect(ai).not.toContain('security fixes');
+    const lambda = generateMigrationPlan({ product: 'aws-lambda', cycle: 'nodejs16.x', status: 'dead', eolInfo: { eolDate: '2026-03-09' } });
+    expect(lambda).toContain('AWS Lambda runtime policy, which blocks function updates');
+  });
+
+  it('no plan names a deadline other than the cited date or claims unpatched CVEs', () => {
+    for (const status of ['dead', 'critical', 'endangered', 'alive', 'unknown'] as const) {
+      const plan = generateMigrationPlan({ product: 'nodejs', cycle: '18', status, eolInfo: { eolDate: '2027-01-01' }, daysUntilEol: 30 });
+      expect(plan, status).not.toMatch(/CVE|365 days\.|quarterly/);
+    }
+  });
+
   it('property – every status yields a non-empty EARS plan', () => {
     const statuses: EolStatus[] = ['dead', 'critical', 'endangered', 'alive', 'unknown'];
     fc.assert(
@@ -533,6 +608,18 @@ describe('createEolFetcher', () => {
     expect(lambda?.supportDate).toBe('2025-09-30');
     const node = await fetch('nodejs', '20');
     expect(node?.sourceUrl).toBe('https://endoflife.date/nodejs');
+  });
+
+  it('keeps an extendedSupport date (Ubuntu ESM) but not a bare true flag (Node.js commercial support)', async () => {
+    const http = makeHttpStub({
+      'ubuntu/22.04.json': { eol: '2027-06-01', support: '2024-09-30', extendedSupport: '2032-04-21' },
+      'nodejs/18.json': { eol: '2025-04-30', support: '2023-10-18', extendedSupport: true },
+    });
+    const fetch = createEolFetcher(http);
+    const ubuntu = await fetch('ubuntu', '22.04');
+    expect(ubuntu?.eolDate).toBe('2027-06-01');
+    expect(ubuntu?.extendedSupportDate).toBe('2032-04-21');
+    expect((await fetch('nodejs', '18'))?.extendedSupportDate).toBeUndefined();
   });
 
   it('returns null for a 404 (unknown product/cycle)', async () => {

@@ -96,6 +96,8 @@ export async function scanRepo(deps: OrchestratorDeps): Promise<ScanResult> {
       cycle: artifact.cycle,
       status,
       eolInfo,
+      daysUntilEol,
+      ecosystem: artifact.ecosystem,
     });
 
     findings.push({ artifact, eolInfo, status, daysUntilEol, migrationPlan });

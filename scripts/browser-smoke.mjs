@@ -89,7 +89,7 @@ try {
   {
     const page = await browser.newPage({ viewport: { width: 320, height: 800 }, locale: 'es-ES' });
     await page.goto(appUrl, { waitUntil: 'networkidle' });
-    check('Spanish detected from browser locale', (await page.getByRole('button', { name: 'Leer los presagios' }).count()) === 1);
+    check('Spanish detected from browser locale', (await page.getByRole('button', { name: 'Imprimir edición' }).count()) === 1);
     await page.getByRole('button', { name: 'Leer la edición de demostración' }).click();
     await page.getByRole('heading', { name: 'Esquelas' }).waitFor({ timeout: 15000 });
     const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, client: document.documentElement.clientWidth }));
@@ -264,6 +264,50 @@ try {
     await page.close();
   }
 
+  // ── Copy review: a real repository with no evaluable versions shows the empty state ──
+  {
+    // Dictadoor/veterinaria-patitas-vet: a React + Vite site whose package.json has no
+    // engines field, with no .nvmrc, Dockerfile, workflow or model ID.
+    const sha = 'ac8c8eed5e720c8382ced57438585c0ca5cc5ce8';
+    const results = {};
+    for (const locale of ['en-US', 'es-ES']) {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale });
+      await page.goto(`${appUrl}?repo=Dictadoor/veterinaria-patitas-vet/tree/${sha}`, { waitUntil: 'domcontentloaded' });
+      await page.locator('.notices__empty').waitFor({ timeout: 120000 });
+      results[locale] = {
+        empty: await page.locator('.notices__empty-title').innerText(),
+        source: await page.locator('.notices__source').innerText(),
+        notices: await page.getByRole('article').count(),
+      };
+      if (locale === 'en-US') await page.screenshot({ path: 'docs/evidence/patitas-vet-empty-1280.png' });
+      await page.close();
+    }
+    check('Patitas Vet: no evaluable versions, with the empty state in English and Spanish',
+      results['en-US'].empty === 'We found no versions Obituario can evaluate in the scanned files.' &&
+      results['es-ES'].empty === 'No encontramos versiones que Obituario pueda evaluar en los archivos analizados.' &&
+      results['en-US'].notices === 0 && results['en-US'].source.includes(`at commit ${sha.slice(0, 7)}`), results);
+  }
+
+  // ── Copy review: the Ubuntu plan names its real deadline and keeps ESM apart ──
+  {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US' });
+    await page.goto(appUrl, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: 'Read the demo edition' }).click();
+    await page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 15000 });
+    const notice = page.getByRole('article', { name: 'ubuntu 22.04 Container base image' });
+    const countdown = await notice.locator('.notice__countdown').innerText();
+    const basis = await notice.locator('.notice__basis').innerText();
+    await notice.getByRole('button', { name: /^Read the migration plan/ }).click();
+    const plan = await page.getByRole('dialog').locator('.plan__body').innerText();
+    const days = /^(\d+) days remain$/.exec(countdown)?.[1];
+    check('Ubuntu 22.04 plan: migrate before 2027-06-01, same day count as the countdown, ESM kept separate',
+      days !== undefined && plan.includes(`(${days} days remain)`) && plan.includes('before 2027-06-01') &&
+      !/within (the next )?365 days/.test(plan) && plan.includes('Expanded Security Maintenance (ESM)') &&
+      basis.includes('as listed by endoflife.date'), { countdown, basis, plan });
+    await page.screenshot({ path: 'docs/evidence/ubuntu-plan-1280.png' });
+    await page.close();
+  }
+
   // ── A commit-SHA deep link survives a reload (audit regression) ──
   {
     const sha = 'e445536022e2147dcaeee0b5d8317bbfe839d1af';
@@ -335,7 +379,7 @@ try {
     await page.goto(appUrl, { waitUntil: 'networkidle' });
     await page.getByLabel('Public GitHub repository').fill(repoUrl);
     const started = Date.now();
-    await page.getByRole('button', { name: 'Read the omens' }).click();
+    await page.getByRole('button', { name: 'Print edition' }).click();
     const outcome = await Promise.race([
       page.getByRole('heading', { name: 'Notices' }).waitFor({ timeout: 120000 }).then(() => 'notices'),
       page.getByRole('alert').waitFor({ timeout: 120000 }).then(() => 'alert'),

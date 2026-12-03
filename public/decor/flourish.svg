@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 60" fill="none" stroke="#a3291f" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Placeholder scroll ornament beside the nameplate, drawn pointing left; the right one is mirrored by CSS. -->
+  <path d="M156 30 C126 30 106 10 84 18 C67 24 68 45 82 43 C92 41 90 31 82 31" stroke-width="5"/>
+  <path d="M124 30 C114 46 92 54 70 48 C50 42 40 24 20 30 C9 34 11 47 22 45 C29 44 29 37 24 37" stroke-width="4"/>
+  <path d="M60 22 C66 12 78 8 88 10" stroke-width="3"/>
+  <path d="M44 40 C40 50 30 54 22 52" stroke-width="2.5"/>
+  <path d="M100 22 q8 -8 16 -4 q-6 8 -16 4 z" fill="#a3291f" stroke-width="1.5"/>
+  <path d="M98 42 q8 8 16 4 q-6 -8 -16 -4 z" fill="#a3291f" stroke-width="1.5"/>
+</svg>

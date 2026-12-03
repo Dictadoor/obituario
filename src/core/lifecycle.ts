@@ -53,8 +53,11 @@ export async function lookupLifecycle(
   fetchEolInfo: EolFetcher,
   clock: Clock,
 ): Promise<LifecycleVerdict> {
-  const eolInfo = await resolveEolInfo(product, cycle, AI_MODEL_PROVIDERS.has(product), fetchEolInfo);
+  const aiModel = AI_MODEL_PROVIDERS.has(product);
+  const eolInfo = await resolveEolInfo(product, cycle, aiModel, fetchEolInfo);
   const { status, daysUntilEol } = evaluateEol(eolInfo, clock);
-  const migrationPlan = generateMigrationPlan({ product, cycle, status, eolInfo });
+  const migrationPlan = generateMigrationPlan({
+    product, cycle, status, eolInfo, daysUntilEol, ...(aiModel ? { ecosystem: 'ai-model' as const } : {}),
+  });
   return { product, cycle, eolInfo, status, daysUntilEol, migrationPlan };
 }

@@ -55,7 +55,7 @@ describe('language', () => {
   it('starts in Spanish when the browser prefers Spanish', () => {
     renderApp(services(), ['es-MX', 'en']);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Obituario');
-    expect(screen.getByRole('button', { name: 'Leer los presagios' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Imprimir edición' })).toBeTruthy();
     expect(document.documentElement.lang).toBe('es');
     expect(screen.getByText('Edición vespertina · 29 de noviembre de 2026')).toBeTruthy();
   });
@@ -63,7 +63,7 @@ describe('language', () => {
   it('a stored choice wins over the browser preference', () => {
     const { storage } = memoryStorage({ 'obituario.locale': 'en' });
     renderApp(services(), ['es-ES'], storage);
-    expect(screen.getByRole('button', { name: 'Read the omens' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Print edition' })).toBeTruthy();
   });
 
   it('the toggle switches language, marks the pressed button and stores the choice', () => {
@@ -102,9 +102,81 @@ describe('structure and accessibility basics', () => {
     }
   });
 
+  it('shows an inked, waiting press before any scan, with the controls before the sheet', () => {
+    renderApp();
+    expect(screen.getByText('The press is inked and waiting')).toBeTruthy();
+    const main = screen.getByRole('main');
+    const controls = main.querySelector('.cabinet');
+    const sheet = main.querySelector('.stage');
+    expect(controls && sheet && controls.compareDocumentPosition(sheet) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Demo, then ZIP and folder, all inside the controls.
+    const print = screen.getByRole('button', { name: 'Print edition' });
+    const demo = screen.getByRole('button', { name: 'Read the demo edition' });
+    const zip = screen.getByLabelText('ZIP archive');
+    for (const control of [print, demo, zip, screen.getByLabelText('Folder')]) expect(controls?.contains(control)).toBe(true);
+    expect(print.compareDocumentPosition(demo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(demo.compareDocumentPosition(zip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('keeps every illustration decorative and replaceable: empty alt, hidden, served from the decor folder', () => {
+    renderApp();
+    const images = Array.from(document.querySelectorAll('img'));
+    expect(images.length).toBeGreaterThanOrEqual(7);
+    for (const img of images) {
+      expect(img.getAttribute('alt')).toBe('');
+      expect(img.getAttribute('aria-hidden')).toBe('true');
+      expect(img.getAttribute('src')).toMatch(/^\/decor\/[a-z-]+\.(svg|png|webp|jpe?g)$/);
+    }
+    expect(screen.queryAllByRole('img')).toHaveLength(0);
+  });
+
+  it('hides an illustration whose file is missing', () => {
+    renderApp();
+    const candle = document.querySelector('img.decor--candle') as HTMLImageElement;
+    fireEvent.error(candle);
+    expect(candle.hidden).toBe(true);
+  });
+
+  it('sets the press to work while a scan runs, then prints a fresh sheet', async () => {
+    let resume: (outcome: ScanOutcome) => void = () => undefined;
+    const demo = vi.fn(() => new Promise<ScanOutcome>(resolve => { resume = resolve; }));
+    renderApp(services({ demo }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
+    const stage = document.querySelector('.stage__content') as HTMLElement;
+    expect(stage.getAttribute('aria-busy')).toBe('true');
+    // The live status is announced from outside the busy region, still on the sheet.
+    const status = screen.getByRole('status');
+    expect(status.closest('[aria-busy]')).toBeNull();
+    expect(status.closest('.stage')).toBe(document.querySelector('.stage'));
+    expect(document.querySelectorAll('[aria-busy]')).toHaveLength(1);
+    expect(document.querySelector('.roller--turning')).toBeTruthy();
+    expect(document.querySelector('.typeset')?.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.queryByText('The press is inked and waiting')).toBeNull();
+
+    await act(async () => resume(await runDemo(clock)));
+    await screen.findByRole('heading', { name: 'Notices' });
+    expect(stage.getAttribute('aria-busy')).toBe('false');
+    expect(document.querySelector('.roller--turning')).toBeNull();
+    expect(document.querySelector('.typeset')).toBeNull();
+    const firstSheet = document.querySelector('.printed');
+    expect(firstSheet).toBeTruthy();
+
+    // A second scan prints a new sheet, so the reveal plays again.
+    demo.mockImplementationOnce(async () => runDemo(clock));
+    fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
+    await screen.findByRole('heading', { name: 'Notices' });
+    expect(document.querySelector('.printed')).not.toBe(firstSheet);
+  });
+
+  it('labels the scan button "Imprimir edición" in Spanish', () => {
+    renderApp(services(), ['es']);
+    expect(screen.getByRole('button', { name: 'Imprimir edición' })).toBeTruthy();
+    expect(screen.getByText('La imprenta está entintada y espera')).toBeTruthy();
+  });
+
   it('disables submitting an empty URL', () => {
     renderApp();
-    expect((screen.getByRole('button', { name: 'Read the omens' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Print edition' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
@@ -122,7 +194,11 @@ describe('reading the demo edition', () => {
 
     const titles = screen.getAllByRole('heading', { level: 3 }).map(h => h.textContent);
     expect(titles).toHaveLength(13);
-    expect(titles[0]).toBe('openai text-davinci-003');
+    // CHANGED (press redesign): the soonest upcoming end of life now leads the
+    // edition, ahead of the status order. The rest keep the old order, which
+    // started with openai text-davinci-003.
+    expect(titles[0]).toBe('ubuntu 22.04');
+    expect(titles[1]).toBe('openai text-davinci-003');
     expect(titles[11]).toBe('actions/checkout 3');
     expect(titles[12]).toBe('aws-lambda python3.12');
     expect(screen.getByText('Demo edition: haunted-storefront. Lifecycle data recorded on November 29, 2026.')).toBeTruthy();
@@ -180,6 +256,64 @@ describe('reading the demo edition', () => {
     }
   });
 
+  it('leads with the soonest upcoming end of life, its countdown set as the headline before the name', async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
+    await screen.findByRole('heading', { name: 'Notices' });
+    const [first] = screen.getAllByRole('article');
+    expect(first).toBe(screen.getByRole('article', { name: 'ubuntu 22.04 Container base image' }));
+    expect(first?.classList.contains('notice--lead')).toBe(true);
+    const lines = Array.from(first?.children ?? []).map(el => el.className);
+    expect(lines.slice(0, 4)).toEqual(['notice__kicker', 'notice__status', 'notice__countdown notice__countdown--headline', 'notice__title']);
+    expect(within(first as HTMLElement).getByText('Next end of life')).toBeTruthy();
+    expect(within(first as HTMLElement).getByText('184 days remain')).toBeTruthy();
+    expect(within(first as HTMLElement).getByText('Dockerfile:6')).toBeTruthy();
+    expect(within(first as HTMLElement).getByRole('button', { name: 'Read the migration plan for ubuntu 22.04, Container base image' })).toBeTruthy();
+    expect(document.querySelectorAll('.notice--lead')).toHaveLength(1);
+  });
+
+  it('stamps only expired versions, and keeps their countdown after the name', async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
+    await screen.findByRole('heading', { name: 'Notices' });
+    for (const article of screen.getAllByRole('article')) {
+      const dead = article.classList.contains('status--dead');
+      const headline = article.querySelector('.notice__countdown--headline');
+      if (dead) expect(headline, article.getAttribute('aria-labelledby') ?? '').toBeNull();
+      const order = Array.from(article.children).map(el => el.className.split(' ')[0]);
+      if (dead) expect(order.indexOf('notice__title')).toBeLessThan(order.indexOf('notice__countdown'));
+    }
+    const node = screen.getByRole('article', { name: 'nodejs 18 Node.js runtime' });
+    expect(node.classList.contains('status--dead')).toBe(true);
+    expect(within(node).getByText('Died 578 days ago')).toBeTruthy();
+  });
+
+  it('separates Ubuntu standard security maintenance from Expanded Security Maintenance, citing the countdown source', async () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
+    await screen.findByRole('heading', { name: 'Notices' });
+    const ubuntu = screen.getByRole('article', { name: 'ubuntu 22.04 Container base image' });
+    const facts = Array.from(ubuntu.querySelectorAll('.notice__fact')).map(f => f.textContent);
+    expect(facts).toEqual([
+      'Declared atDockerfile:6',
+      'Standard security maintenance endsJune 1, 2027',
+      'Hardware and maintenance updates endedSeptember 30, 2024',
+      'Expanded Security Maintenance (Ubuntu Pro) untilApril 21, 2032',
+      'Sourceendoflife.date',
+    ]);
+    expect(within(ubuntu).getByText('184 days remain')).toBeTruthy();
+    expect(within(ubuntu).getByText(/^The countdown runs to the end of standard security maintenance, as listed by endoflife\.date\./)).toBeTruthy();
+    // Other products keep the generic labels.
+    const python = screen.getByRole('article', { name: 'python 3.11 Python runtime' });
+    expect(within(python).getByText('End of life')).toBeTruthy();
+    expect(within(python).queryByText(/standard security maintenance/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Español' }));
+    const es = screen.getByRole('article', { name: 'ubuntu 22.04 Imagen base de contenedor' });
+    expect(within(es).getByText('Fin del mantenimiento de seguridad estándar')).toBeTruthy();
+    expect(within(es).getByText('Mantenimiento de seguridad ampliado (Ubuntu Pro) hasta')).toBeTruthy();
+  });
+
   it('the notices translate to Spanish in place', async () => {
     renderApp();
     fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
@@ -210,10 +344,13 @@ describe('reading a GitHub repository', () => {
     renderApp(services({ github }));
 
     fireEvent.change(screen.getByLabelText('Public GitHub repository'), { target: { value: '  https://github.com/octo/hello  ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Read the omens' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Print edition' }));
 
     expect(github).toHaveBeenCalledWith('https://github.com/octo/hello', expect.any(Function));
     expect(screen.getByRole('status').textContent).toBe('Fetching the repository from GitHub…');
+    // The phase is announced from a live region that no aria-busy ancestor holds back.
+    expect(screen.getByRole('status').closest('[aria-busy="true"]')).toBeNull();
+    expect(document.querySelector('[aria-busy="true"]')?.contains(screen.getByRole('status'))).toBe(false);
     expect((screen.getByRole('button', { name: 'Read the demo edition' }) as HTMLButtonElement).disabled).toBe(true);
 
     const demo = await runDemo(clock);
@@ -235,7 +372,7 @@ describe('reading a GitHub repository', () => {
     });
     renderApp(services({ github }));
     fireEvent.change(screen.getByLabelText('Public GitHub repository'), { target: { value: 'https://github.com/octo/hello' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Read the omens' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Print edition' }));
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('hourly limit');
@@ -327,7 +464,7 @@ describe('?repo= deep link', () => {
     await screen.findByRole('heading', { name: 'Notices' });
     expect(replaceSearch).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText('Public GitHub repository'), { target: { value: 'https://github.com/Dictadoor/obituario' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Read the omens' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Print edition' }));
     await screen.findByText(/at commit/);
     expect(replaceSearch).toHaveBeenCalledWith('?repo=Dictadoor/obituario');
   });
@@ -405,8 +542,23 @@ describe('local files', () => {
     };
     renderApp(services({ demo: vi.fn(async () => empty) }));
     fireEvent.click(screen.getByRole('button', { name: 'Read the demo edition' }));
-    expect(await screen.findByText('No runtime, image, workflow or model declarations were found.')).toBeTruthy();
+    // CHANGED (copy review): the empty state now says no evaluable versions were
+    // found in the scanned files, and explains what Obituario reads.
+    expect(await screen.findByText('We found no versions Obituario can evaluate in the scanned files.')).toBeTruthy();
+    expect(screen.getByText(/^Obituario reads version declarations such as \.nvmrc/)).toBeTruthy();
     expect(screen.getByText('0 declarations examined')).toBeTruthy();
+  });
+
+  it('says so in Spanish too', async () => {
+    const demoOutcome = await runDemo(clock);
+    const empty: ScanOutcome = {
+      source: { kind: 'folder', name: 'blank' },
+      result: { ...demoOutcome.result, findings: [], summary: { ...demoOutcome.result.summary, totalArtifacts: 0, byStatus: { dead: 0, critical: 0, endangered: 0, alive: 0, unknown: 0 } } },
+    };
+    renderApp(services({ demo: vi.fn(async () => empty) }), ['es']);
+    fireEvent.click(screen.getByRole('button', { name: 'Leer la edición de demostración' }));
+    expect(await screen.findByText('No encontramos versiones que Obituario pueda evaluar en los archivos analizados.')).toBeTruthy();
+    expect(screen.getByText(/^Obituario lee declaraciones de versión como \.nvmrc/)).toBeTruthy();
   });
 });
 
@@ -421,7 +573,8 @@ describe('migration dialog', () => {
 
   it('opens with the EARS plan, naming the supported successor and citing the source', async () => {
     const dialog = await openPlan('aws-lambda nodejs18.x', 'AWS Lambda runtime');
-    expect(within(dialog).getByText('nodejs24.x', { selector: 'strong' })).toBeTruthy();
+    // CHANGED (copy review): the plan now also asks to test on the successor, so it is named more than once.
+    expect(within(dialog).getAllByText('nodejs24.x', { selector: 'strong' }).length).toBeGreaterThan(0);
     expect(dialog.textContent).toContain('SHALL');
     expect(within(dialog).getByRole('link', { name: 'https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html' })).toBeTruthy();
     expect(within(dialog).getByText('Requirements in EARS notation, written in English.')).toBeTruthy();

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 150">
+  <!-- Placeholder woodcut print propped by the candle: a black cat under the moon. Replace with your own art. -->
+  <rect x="3" y="3" width="114" height="144" rx="2" fill="#e9dcbc" stroke="#3a2a1d" stroke-width="3"/>
+  <rect x="11" y="11" width="98" height="128" fill="none" stroke="#3a2a1d" stroke-width="1.2"/>
+  <circle cx="86" cy="34" r="13" fill="none" stroke="#2a1d14" stroke-width="1.6"/>
+  <g fill="#1e1611">
+    <!-- Arched back, tail up, head low -->
+    <path d="M30 122 L33 98 C30 84 36 70 46 62 C54 55 63 52 72 55 C81 58 87 66 89 78 L92 98 L95 122 L89 122 L86 101 L80 98 L76 122 L70 122 L68 100 C62 102 54 102 47 99 L44 122 L38 122 L36 101 Z"/>
+    <path d="M24 86 L21 68 L29 75 L35 70 L38 84 C38 94 26 96 24 86 Z"/>
+    <path d="M89 78 C101 68 105 54 99 42 C97 38 93 40 95 44 C99 54 95 66 87 72 Z"/>
+  </g>
+  <g stroke="#1e1611" stroke-width="1.2" stroke-linecap="round">
+    <path d="M50 58 l-2 -5"/><path d="M57 54 l-1 -6"/><path d="M64 52 l0 -6"/><path d="M71 53 l2 -6"/>
+    <path d="M16 126 L104 126"/><path d="M18 131 l8 0 M34 131 l12 0 M56 131 l6 0 M72 131 l14 0"/>
+  </g>
+  <circle cx="29" cy="82" r="1.6" fill="#e9c84a"/>
+</svg>

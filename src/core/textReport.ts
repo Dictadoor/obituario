@@ -23,6 +23,7 @@ export function describeFinding(finding: Pick<Finding, 'eolInfo' | 'daysUntilEol
   if (support !== undefined && support !== null) {
     parts.push(support <= today ? `support ended ${support}` : `support until ${support}`);
   }
+  if (eolInfo.extendedSupportDate !== undefined) parts.push(`extended support until ${eolInfo.extendedSupportDate}`);
   if (eolInfo.successor !== undefined) parts.push(`migrate to ${eolInfo.successor}`);
   return parts.join(' · ');
 }
