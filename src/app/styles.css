@@ -100,6 +100,217 @@ a {
   outline-color: var(--candle);
 }
 
+/* The opening curtain uses the same ink, paper and candle palette as the press. */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100vw;
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  overflow: hidden;
+  padding: 3rem 1.25rem;
+  isolation: isolate;
+  text-align: center;
+}
+
+.intro--exit { pointer-events: none; }
+
+.experience__dashboard { position: relative; z-index: 0; }
+.experience__dashboard--waiting,
+.experience__dashboard--opening {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--night);
+}
+
+.intro__curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.intro__curtain-half {
+  display: block;
+  flex: 0 0 50%;
+  height: 100%;
+  background-color: var(--night);
+  background-image:
+    radial-gradient(ellipse at 50% 70%, rgb(174 90 29 / 0.2), transparent 55%),
+    radial-gradient(ellipse at 50% 30%, #2b1b12, var(--night) 70%);
+  background-size: 200% 100%;
+  will-change: transform;
+}
+.intro__curtain-half--left { background-position: left center; }
+.intro__curtain-half--right { background-position: right center; }
+
+.intro::before,
+.intro::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+  border: 1px solid rgb(201 162 90 / 0.35);
+}
+
+.intro::before { inset: clamp(0.75rem, 2vw, 1.5rem); }
+.intro::after { inset: clamp(1rem, 2.6vw, 2rem); border-color: rgb(201 162 90 / 0.15); }
+
+.intro__scene {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  contain: paint;
+}
+
+.intro__scene img { display: block; max-width: none; }
+
+.intro__cloud,
+.intro__ghost,
+.intro__mummy,
+.intro__raven,
+.intro__skeleton,
+.intro__bat,
+.intro__thread,
+.intro__content { will-change: transform, opacity; }
+
+.intro__cloud {
+  position: absolute;
+  width: min(100vw, 84rem);
+  height: auto;
+  opacity: 0;
+}
+
+.intro__cloud--back { top: -8%; left: -12%; }
+.intro__cloud--front { right: -19%; bottom: -8%; transform: scaleX(-1); }
+
+.intro__ghost {
+  position: absolute;
+  left: max(14%, calc(50% - 27rem));
+  bottom: 14%;
+  width: clamp(6rem, 16vw, 12rem);
+  opacity: 0;
+}
+
+.intro__mummy {
+  position: absolute;
+  right: max(-3%, calc(50% - 42rem));
+  bottom: -3%;
+  width: clamp(10rem, 28vw, 24rem);
+  opacity: 0;
+}
+
+.intro__raven,
+.intro__skeleton,
+.intro__bat { position: absolute; height: auto; }
+
+.intro__raven {
+  left: max(2%, calc(50% - 41rem));
+  top: 27%;
+  width: clamp(5rem, 11vw, 9rem);
+  opacity: 0;
+}
+
+.intro__skeleton {
+  left: max(-3%, calc(50% - 44rem));
+  bottom: -11%;
+  width: clamp(8rem, 18vw, 15rem);
+  opacity: 0;
+}
+
+.intro__bat {
+  right: max(3%, calc(50% - 40rem));
+  top: 23%;
+  width: clamp(6rem, 14vw, 12rem);
+  opacity: 0;
+}
+
+.intro__thread {
+  position: absolute;
+  top: -1rem;
+  display: grid;
+  justify-items: center;
+  width: clamp(3.5rem, 8vw, 6rem);
+  opacity: 0;
+}
+
+.intro__thread::before {
+  content: '';
+  width: 1px;
+  height: clamp(4rem, 22vh, 11rem);
+  background: linear-gradient(var(--smoke), rgb(203 184 154 / 0.3));
+}
+
+.intro__thread img { width: 100%; height: auto; }
+.intro__thread--left { left: 8%; }
+.intro__thread--right { right: 9%; }
+
+.intro__content {
+  position: relative;
+  z-index: 3;
+  width: min(100%, 44rem);
+  padding: clamp(2rem, 5vw, 4rem) 1rem;
+  background: radial-gradient(ellipse, rgb(13 9 6 / 0.92) 23%, rgb(13 9 6 / 0.72) 62%, transparent 75%);
+}
+
+.intro__eyebrow {
+  margin: 0 0 1rem;
+  color: var(--brass);
+  font-family: var(--mono);
+  font-size: clamp(0.7rem, 1.5vw, 0.875rem);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.intro__title {
+  margin: 0;
+  color: var(--cream);
+  font-family: var(--display);
+  font-size: clamp(1.9rem, 9.2vw, 7rem);
+  line-height: 1;
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  text-shadow: 0 4px 0 #000, 0 0 2.5rem rgb(240 198 116 / 0.22);
+}
+
+.intro__copy {
+  margin: 1.25rem 0 2rem;
+  color: var(--cream);
+  font-size: clamp(1rem, 2.2vw, 1.25rem);
+  font-style: italic;
+}
+
+.intro__enter {
+  min-height: 3rem;
+  padding: 0.7rem 1.5rem;
+  border: 2px solid var(--brass);
+  border-radius: 0.2rem;
+  background: var(--plate-red-deep);
+  color: var(--cream);
+  font: 700 1rem var(--serif);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  box-shadow: 0 0 1.5rem rgb(240 198 116 / 0.14);
+}
+
+.intro__enter:hover { background: var(--plate-red); }
+.intro__enter:focus-visible { outline-color: var(--focus-on-iron); }
+
+@media (max-width: 40rem) {
+  .intro__raven { display: none; }
+  .intro__bat { top: 13%; right: -0.75rem; width: 5.5rem; }
+  .intro__skeleton { left: -1.5rem; bottom: -7%; width: 7rem; }
+  .intro__ghost { left: -0.5rem; bottom: 18%; width: 5.5rem; }
+}
+
 /* ── The press: worn iron frame ───────────────────────────── */
 
 .press {
@@ -1193,6 +1404,124 @@ code {
   /* The printed sheet feeds out from under the roller. No opacity change, so text contrast never dips. */
   .printed {
     animation: feed 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  /* Opening curtain: the illustrations arrive once decoded, then the curtain parts. */
+  .intro--exit .intro__curtain-half--left { animation: curtain-left 1.4s cubic-bezier(0.45, 0, 0.2, 1) both; }
+  .intro--exit .intro__curtain-half--right { animation: curtain-right 1.4s cubic-bezier(0.45, 0, 0.2, 1) both; }
+  .intro--exit::before, .intro--exit::after { animation: intro-border-fade 0.8s ease-out both; }
+
+  .intro__cloud--back.intro__asset--ready { animation: intro-cloud 2.4s ease-in-out both; }
+  .intro__cloud--front.intro__asset--ready { animation: intro-cloud-reverse 2.4s ease-in-out both; }
+  .intro__ghost.intro__asset--ready { animation: intro-ghost 2.2s ease-in-out both; }
+  .intro__mummy.intro__asset--ready { animation: intro-mummy 1.8s 0.2s ease-out both; }
+  .intro__raven.intro__asset--ready { animation: intro-raven 1.9s ease-out both; }
+  .intro__skeleton.intro__asset--ready { animation: intro-skeleton 1.8s ease-out both; }
+  .intro__bat.intro__asset--ready { animation: intro-bat 1.9s ease-out both; }
+  .intro__thread--left.intro__thread--ready { animation: intro-spider 1.5s ease-out both; }
+  .intro__thread--right.intro__thread--ready { animation: intro-spider 1.5s 0.2s ease-out both; }
+  .intro__content { animation: intro-reveal 0.8s ease-out both; }
+
+  .intro--exit .intro__cloud--back { animation: intro-cloud-leave 1.4s ease-in-out both; }
+  .intro--exit .intro__cloud--front { animation: intro-leave-right-flipped 1.4s ease-in-out both; }
+  .intro--exit .intro__ghost { animation: intro-ghost-leave 1.4s ease-in-out both; }
+  .intro--exit .intro__mummy { animation: intro-leave-right 1.4s ease-in-out both; }
+  .intro--exit .intro__raven { animation: intro-leave-left 1.4s ease-in-out both; }
+  .intro--exit .intro__skeleton { animation: intro-leave-left 1.4s ease-in-out both; }
+  .intro--exit .intro__bat { animation: intro-bat-leave 1.4s ease-in-out both; }
+  .intro--exit .intro__thread--left { animation: intro-leave-left 1.4s ease-in-out both; }
+  .intro--exit .intro__thread--right { animation: intro-leave-right 1.4s ease-in-out both; }
+  .intro--exit .intro__content { animation: intro-leave-center 1.2s ease-in-out both; }
+
+  @keyframes curtain-left {
+    from { transform: translateX(0); }
+    to { transform: translateX(-102%); }
+  }
+
+  @keyframes curtain-right {
+    from { transform: translateX(0); }
+    to { transform: translateX(102%); }
+  }
+
+  @keyframes intro-border-fade {
+    to { opacity: 0; }
+  }
+
+  @keyframes intro-leave-left {
+    to { transform: translateX(-70vw); opacity: 0; }
+  }
+
+  @keyframes intro-leave-right {
+    to { transform: translateX(70vw); opacity: 0; }
+  }
+
+  @keyframes intro-leave-right-flipped {
+    from { transform: scaleX(-1) translateX(4%); }
+    to { transform: translateX(70vw) scaleX(-1); opacity: 0; }
+  }
+
+  @keyframes intro-cloud-leave {
+    from { transform: translateX(5%); opacity: 0.44; }
+    to { transform: translateX(-70vw); opacity: 0; }
+  }
+
+  @keyframes intro-ghost-leave {
+    from { transform: translate(2rem, -1rem) rotate(3deg); opacity: 0.58; }
+    to { transform: translate(-70vw, -2rem) rotate(-5deg); opacity: 0; }
+  }
+
+  @keyframes intro-bat-leave {
+    from { transform: translate(-1rem, 1rem) rotate(-4deg); opacity: 0.65; }
+    to { transform: translate(70vw, -3rem) rotate(8deg); opacity: 0; }
+  }
+
+  @keyframes intro-leave-center {
+    to { transform: scale(1.45); opacity: 0; }
+  }
+
+  @keyframes intro-cloud {
+    from { transform: translateX(-7%); opacity: 0; }
+    to { transform: translateX(5%); opacity: 0.44; }
+  }
+
+  @keyframes intro-cloud-reverse {
+    from { transform: scaleX(-1) translateX(-8%); opacity: 0; }
+    to { transform: scaleX(-1) translateX(4%); opacity: 0.32; }
+  }
+
+  @keyframes intro-ghost {
+    from { transform: translate(-3rem, 2rem) rotate(-8deg); opacity: 0; }
+    to { transform: translate(2rem, -1rem) rotate(3deg); opacity: 0.58; }
+  }
+
+  @keyframes intro-mummy {
+    from { transform: translateY(40%); opacity: 0; }
+    to { transform: translateY(0); opacity: 0.7; }
+  }
+
+  @keyframes intro-raven {
+    from { transform: translate(-4rem, 1rem) rotate(-8deg); opacity: 0; }
+    to { transform: none; opacity: 0.72; }
+  }
+
+  @keyframes intro-skeleton {
+    from { transform: translateY(3rem); opacity: 0; }
+    to { transform: none; opacity: 0.7; }
+  }
+
+  @keyframes intro-bat {
+    from { transform: translate(5rem, -2rem) rotate(12deg); opacity: 0; }
+    to { transform: translate(-1rem, 1rem) rotate(-4deg); opacity: 0.65; }
+  }
+
+  @keyframes intro-spider {
+    from { transform: translateY(-75%); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  @keyframes intro-reveal {
+    from { transform: translateY(0.75rem); }
+    to { transform: translateY(0); }
   }
 
   @keyframes flicker {

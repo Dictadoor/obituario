@@ -17,7 +17,15 @@ export type DecorSlot =
   | 'engraving'
   | 'flourish'
   | 'pumpkin'
-  | 'paperGrain';
+  | 'paperGrain'
+  // The opening curtain (components/Intro.tsx).
+  | 'spider'
+  | 'ghost'
+  | 'mummy'
+  | 'cloud'
+  | 'raven'
+  | 'skeleton'
+  | 'bat';
 
 /** File name in public/decor/ for each slot. */
 export const DECOR_FILES: Readonly<Record<DecorSlot, string>> = {
@@ -37,6 +45,20 @@ export const DECOR_FILES: Readonly<Record<DecorSlot, string>> = {
   pumpkin: 'pumpkin.svg',
   /** Tiled texture laid over the paper and the iron. */
   paperGrain: 'paper-grain.svg',
+  /** Opening curtain: two spiders that drop on their threads from the top edge. */
+  spider: 'spider.webp',
+  /** Opening curtain: drifts up from the lower left. */
+  ghost: 'ghost.webp',
+  /** Opening curtain: rises from the lower right. */
+  mummy: 'mummy.webp',
+  /** Opening curtain: two drifting banks of fog, the front one mirrored. */
+  cloud: 'cloud.webp',
+  /** Opening curtain: perched on the left (hidden on narrow screens). */
+  raven: 'raven.webp',
+  /** Opening curtain: lower left corner. */
+  skeleton: 'skeleton.webp',
+  /** Opening curtain: swoops in from the upper right. */
+  bat: 'bat.webp',
 };
 
 /** Public URL of a slot's file, under the site's base path (for example /obituario/ on GitHub Pages). */

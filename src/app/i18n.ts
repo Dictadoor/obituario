@@ -183,6 +183,11 @@ const en = {
     nodeUnknown: 'Node.js runtime: the installed version is unknown. No scanned file declares the Node.js version this project runs on.',
     disclosed: (n: number) => `Support is unconfirmed for ${enPlural(n, 'npm package', 'npm packages')}: no reliable lifecycle data.`,
   },
+  intro: {
+    eyebrow: 'The press of premonitions',
+    copy: 'Some stories are not over yet.',
+    enter: 'Enter the press',
+  },
   press: {
     idleTitle: 'The press is inked and waiting',
     idleBody: 'Give it a public GitHub repository, a ZIP or a folder, or print the demo edition. Each notice gives its countdown, the exact file and line, its source and a migration plan.',
@@ -379,6 +384,11 @@ const es: Messages = {
       n === 1
         ? 'El soporte de 1 paquete npm no está confirmado: no hay datos fiables de ciclo de vida.'
         : `El soporte de ${n} paquetes npm no está confirmado: no hay datos fiables de ciclo de vida.`,
+  },
+  intro: {
+    eyebrow: 'La imprenta de las premoniciones',
+    copy: 'Hay historias que aún no terminan.',
+    enter: 'Entrar a la imprenta',
   },
   press: {
     idleTitle: 'La imprenta está entintada y espera',
