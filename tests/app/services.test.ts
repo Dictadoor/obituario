@@ -107,10 +107,13 @@ describe('folderReader', () => {
       local('repo/docs/README.md', '# hi'),
       local('repo/node_modules/x/package.json', '{}'),
       local('repo/package-lock.json', '{}'),
+      local('repo/yarn.lock', ''),
     ];
     const { reader, name } = folderReader(files);
     expect(name).toBe('repo');
-    expect((await reader.list()).map(f => f.path)).toEqual(['.nvmrc', 'src/app.ts']);
+    // CHANGED from ['.nvmrc', 'src/app.ts']: package-lock.json is now read for resolved npm
+    // versions. Other lockfiles (yarn.lock) are still dropped.
+    expect((await reader.list()).map(f => f.path)).toEqual(['.nvmrc', 'package-lock.json', 'src/app.ts']);
   });
 
   it('keeps the new formats and project READMEs, at the root and in nested projects', async () => {

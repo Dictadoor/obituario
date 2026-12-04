@@ -880,6 +880,36 @@ fieldset:disabled .button {
   color: var(--ink-muted);
 }
 
+/* Support unconfirmed: one compact line per package, apart from the counted notices. */
+.unconfirmed {
+  margin-top: 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 3px double var(--ink);
+  color: var(--ink);
+}
+
+.unconfirmed__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.unconfirmed__item {
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+}
+
+.unconfirmed__name {
+  font-weight: 700;
+}
+
+.unconfirmed__node {
+  margin: 0.75rem 0 0;
+  font-style: italic;
+}
+
 .requirement__note {
   margin: 0 0 0.25rem;
   font-size: 0.9rem;

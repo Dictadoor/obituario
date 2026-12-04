@@ -16,9 +16,11 @@ const EXCLUDED_DIRS = new Set([
   '.nyc_output',
 ]);
 
-/** Exact filenames that are always skipped (lockfiles). */
+/**
+ * Exact filenames that are always skipped (lockfiles). package-lock.json is not
+ * among them: the npm scanner reads it for resolved direct dependencies.
+ */
 const EXCLUDED_FILENAMES = new Set([
-  'package-lock.json',
   'yarn.lock',
   'pnpm-lock.yaml',
   'poetry.lock',

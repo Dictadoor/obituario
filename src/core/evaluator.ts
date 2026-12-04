@@ -31,6 +31,11 @@ export interface EolEvaluation {
  * @param clock    Injected clock; use a fixed date in tests.
  */
 export function evaluateEol(eolInfo: EolInfo, clock: Clock): EolEvaluation {
+  // A published support policy without dates (Vite): the tier decides, never a countdown.
+  if (eolInfo.supportPolicy !== undefined) {
+    return { status: eolInfo.supportPolicy.tier === 'unsupported' ? 'dead' : 'alive', daysUntilEol: null };
+  }
+
   // Provider explicitly says no EOL planned → alive with no countdown
   if (eolInfo.noEolPlanned === true) {
     return { status: 'alive', daysUntilEol: null };

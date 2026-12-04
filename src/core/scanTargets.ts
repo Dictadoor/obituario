@@ -37,6 +37,8 @@ const EXACT_NAMES = new Set([
   'composer.json',
   '.php-version',
   '.tool-versions',
+  'package-lock.json',
+  'npm-shrinkwrap.json',
 ]);
 
 /** Extensions read by the infrastructure scanners, beyond the AI model source list. */

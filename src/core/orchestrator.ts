@@ -20,6 +20,7 @@ import { mapBounded } from './concurrency.js';
 import { runAllScanners } from './scanners/index.js';
 import { mergeArtifacts, mergeRequirements } from './merger.js';
 import { isRequirement } from './versionConstraint.js';
+import { createNpmPolicyFetcher, hasNpmPolicy } from './npmPolicy.js';
 import { createEolFetcher } from './eolFetcher.js';
 import { resolveEolInfo } from './lifecycle.js';
 import { evaluateEol } from './evaluator.js';
@@ -92,18 +93,27 @@ export async function scanRepo(deps: OrchestratorDeps): Promise<ScanResult> {
 
   // 5. Resolve EOL info, evaluate, and build findings
   const fetchEolInfo = createEolFetcher(httpClient, clock);
+  const npmPolicy = createNpmPolicyFetcher(httpClient);
   const findings: Finding[] = [];
+  // npm packages without a published support policy are listed, never looked up or counted.
+  const supportUnconfirmed: Artifact[] = mergedArtifacts
+    .filter(a => a.ecosystem === 'npm' && !hasNpmPolicy(a.product))
+    .sort((a, b) => byText(a.product, b.product) || byText(a.cycle, b.cycle));
 
   for (const artifact of mergedArtifacts) {
+    if (artifact.ecosystem === 'npm' && !hasNpmPolicy(artifact.product)) continue;
     // AI models use the static provider calendar (no network). Everything else uses
     // endoflife.date; for aws-lambda the cycle is the raw runtime ID, e.g.
     //   GET https://endoflife.date/api/aws-lambda/nodejs18.x.json
-    const eolInfo = await resolveEolInfo(
-      artifact.product,
-      artifact.cycle,
-      PROVIDER_CALENDAR_ECOSYSTEMS.has(artifact.ecosystem),
-      fetchEolInfo,
-    );
+    // npm packages with a policy (Vite) are classified by it, from their published releases.
+    const eolInfo = artifact.ecosystem === 'npm'
+      ? await npmPolicy(artifact.product, artifact.cycle)
+      : await resolveEolInfo(
+          artifact.product,
+          artifact.cycle,
+          PROVIDER_CALENDAR_ECOSYSTEMS.has(artifact.ecosystem),
+          fetchEolInfo,
+        );
 
     const { status, daysUntilEol } = evaluateEol(eolInfo, clock);
     const migrationPlan = generateMigrationPlan({
@@ -133,5 +143,5 @@ export async function scanRepo(deps: OrchestratorDeps): Promise<ScanResult> {
   // 7. Build hook context
   const hookContext = buildHookContext(findings);
 
-  return { summary, findings, requirements, hookContext };
+  return { summary, findings, requirements, supportUnconfirmed, hookContext };
 }

@@ -262,7 +262,8 @@ describe('ZipFileReader – exclusions (FR-30..FR-34)', () => {
       'static/app.min.js': 'x',
     });
     const files = await new ZipFileReader(zip).list();
-    expect(files.map(f => f.path)).toEqual(['.nvmrc']);
+    // CHANGED from ['.nvmrc']: package-lock.json is now read for resolved npm versions.
+    expect(files.map(f => f.path)).toEqual(['.nvmrc', 'package-lock.json']);
   });
 
   it('skips a file over the per-file limit but keeps the rest', async () => {

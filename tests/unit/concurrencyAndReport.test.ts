@@ -86,6 +86,7 @@ describe('hasDeathNotices', () => {
   const result = (byStatus: Partial<Record<EolStatus, number>>): ScanResult => ({
     findings: [],
     requirements: [], // CHANGED: new ScanResult field
+    supportUnconfirmed: [], // CHANGED: new ScanResult field
     hookContext: '',
     summary: {
       scannedAt: '',

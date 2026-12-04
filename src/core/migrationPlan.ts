@@ -13,7 +13,48 @@
  * Warnings state what the cited source says, never estimates of risk.
  */
 
-import type { Ecosystem, EolStatus, EolInfo } from './models.js';
+import type { Ecosystem, EolStatus, EolInfo, SupportPolicy, SupportTier } from './models.js';
+
+/** What each tier of a published support policy receives, in the policy's words. */
+export const TIER_RECEIVES: Readonly<Record<SupportTier, string>> = {
+  regular: 'regular patches',
+  important: 'important fixes and security patches',
+  security: 'security patches only',
+  unsupported: 'no updates',
+};
+
+/** A plan for a version classified by its project's own policy, which publishes no dates. */
+function policyPlan(name: string, product: string, policy: SupportPolicy, eolInfo: EolInfo, ecosystem: Ecosystem | undefined): string {
+  const source = eolInfo.sourceUrl === undefined ? '' : `\n> Source: <${eolInfo.sourceUrl}>`;
+  const noDates = `${policy.publisher} publishes support rules, not end-of-life dates, so this plan has no deadline.`;
+  if (policy.tier === 'unsupported') {
+    const target = eolInfo.successor === undefined ? 'a supported release line' : `**${product} ${eolInfo.successor}**`;
+    return [
+      `### ⚰️ \`${name}\` is no longer supported`,
+      '',
+      `WHEN \`${name}\` is in the ${policy.line} release line, which ${policy.publisher}'s release policy no longer supports,`,
+      `the developer SHALL upgrade to ${target}.`,
+      '',
+      `WHEN the upgrade to ${target} is made,`,
+      `the developer SHALL test the application on ${target} before deploying ${deployable(ecosystem)}.`,
+      '',
+      `> **Warning:** \`${name}\` receives no further fixes, security fixes included, under ${policy.publisher}'s release policy.`,
+      `> ${noDates}${source}`,
+    ].join('\n');
+  }
+  const latest = eolInfo.latestRelease !== undefined && eolInfo.latestRelease !== name.split(' ').pop() ? ` The newest ${policy.line} release is ${eolInfo.latestRelease}.` : '';
+  return [
+    `### ✅ \`${name}\` is supported under ${policy.publisher}'s release policy`,
+    '',
+    `WHERE \`${name}\` is in the ${policy.line} release line, which receives ${TIER_RECEIVES[policy.tier]},`,
+    `the developer SHALL install the newest ${policy.line} patch release.${latest}`,
+    '',
+    `WHEN ${policy.publisher} publishes a new minor or major release,`,
+    `the developer SHALL check whether the ${policy.line} line is still supported under that policy.`,
+    '',
+    `> ${noDates}${source}`,
+  ].join('\n');
+}
 
 export interface MigrationPlanInput {
   product: string;
@@ -88,6 +129,7 @@ function extendedNote(input: MigrationPlanInput): string {
 export function generateMigrationPlan(input: MigrationPlanInput): string {
   const { product, cycle, status, eolInfo, daysUntilEol } = input;
   const name = `${product} ${cycle}`;
+  if (eolInfo.supportPolicy !== undefined) return policyPlan(name, product, eolInfo.supportPolicy, eolInfo, input.ecosystem);
   // Only a still-supported successor cycle is ever named as the target. latestRelease
   // (the newest patch of the declared, possibly retired, cycle) is deliberately ignored.
   const successor =

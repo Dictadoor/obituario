@@ -32,5 +32,6 @@ export interface HttpResponse {
 }
 
 export interface HttpClient {
-  get(url: string): Promise<HttpResponse>;
+  /** ccept sets the Accept header (the npm registry's abbreviated document needs one). */
+  get(url: string, options?: { accept?: string }): Promise<HttpResponse>;
 }

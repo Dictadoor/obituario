@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
-import type { EolStatus, Finding, Location, Requirement } from '../../core/models.js';
+import type { Artifact, EolStatus, Finding, Location, Requirement } from '../../core/models.js';
 import { scanVerdict, sortFindings, STATUS_ORDER, unconfirmedCount } from '../../core/report.js';
+import { nodeRuntimeUnknown } from '../../core/textReport.js';
 import {
   countdown,
   describeSource,
@@ -73,7 +74,13 @@ export const Notices = forwardRef<HTMLHeadingElement, NoticesProps>(function Not
       </ul>
 
       {verdict === 'no-end-of-support' && (
-        <p className="notices__verdict">{unconfirmed === 0 ? m.verdict.noEndOfSupport : m.verdict.noEndOfSupportKnown}</p>
+        <p className="notices__verdict">
+          {unconfirmed === 0 && result.supportUnconfirmed.length === 0 ? m.verdict.noEndOfSupport : m.verdict.noEndOfSupportKnown}
+        </p>
+      )}
+      {/* Packages without lifecycle data are never counted, but a confirmed result still says they exist. */}
+      {(verdict === 'end-of-support' || verdict === 'no-end-of-support') && result.supportUnconfirmed.length > 0 && (
+        <p className="notices__verdict notices__verdict--unconfirmed">{m.unconfirmed.disclosed(result.supportUnconfirmed.length)}</p>
       )}
       {verdict === 'support-unconfirmed' && (
         <div className="notices__empty notices__empty--unconfirmed">
@@ -117,6 +124,10 @@ export const Notices = forwardRef<HTMLHeadingElement, NoticesProps>(function Not
       )}
 
       {result.requirements.length > 0 && <Requirements requirements={result.requirements} source={source} m={m} />}
+
+      {(result.supportUnconfirmed.length > 0 || nodeRuntimeUnknown(result)) && (
+        <SupportUnconfirmed packages={result.supportUnconfirmed} nodeUnknown={nodeRuntimeUnknown(result)} source={source} m={m} />
+      )}
 
       <p className="notices__again">
         <button type="button" className="button" onClick={onReset}>{m.results.again}</button>
@@ -171,8 +182,17 @@ function Notice({ finding, lead, source, m, locale, today, onPlan }: NoticeProps
       {terms !== undefined && sourceHost !== null && eolInfo.eolDate !== null && (
         <p className="notice__basis">{terms.basis(sourceHost)}</p>
       )}
+      {eolInfo.supportPolicy !== undefined && (
+        <p className="notice__basis">{m.policy.basis(eolInfo.supportPolicy.publisher, eolInfo.supportPolicy.line)}</p>
+      )}
 
       <dl className="notice__facts">
+        {eolInfo.supportPolicy !== undefined && (
+          <div className="notice__fact">
+            <dt>{m.policy.line}</dt>
+            <dd>{eolInfo.supportPolicy.line}</dd>
+          </div>
+        )}
         <div className="notice__fact notice__fact--where">
           <dt>{m.finding.declaredAt}</dt>
           <dd>
@@ -262,6 +282,48 @@ function Requirements({ requirements, source, m }: RequirementsProps) {
           );
         })}
       </ul>
+    </section>
+  );
+}
+
+interface SupportUnconfirmedProps {
+  packages: readonly Artifact[];
+  nodeUnknown: boolean;
+  source: SourceInfo;
+  m: Messages;
+}
+
+/**
+ * Packages with no reliable lifecycle data, one compact line each: name,
+ * resolved version and its evidence. No status, countdown or plan, and not in
+ * the tally. Also says when the installed Node.js version is unknown.
+ */
+function SupportUnconfirmed({ packages, nodeUnknown, source, m }: SupportUnconfirmedProps) {
+  return (
+    <section className="unconfirmed" aria-labelledby="unconfirmed-heading">
+      <h3 id="unconfirmed-heading" className="requirements__title">{m.unconfirmed.heading}</h3>
+      {packages.length > 0 && <p className="requirements__intro">{m.unconfirmed.intro(packages.length)}</p>}
+      {packages.length > 0 && (
+        <ul className="unconfirmed__list">
+          {packages.map(pkg => (
+            <li key={`${pkg.product}@${pkg.cycle}`} className="unconfirmed__item">
+              <span className="unconfirmed__name">{pkg.product} {pkg.cycle}</span>
+              {pkg.locations.map(location => {
+                const label = `${location.file}:${location.line}`;
+                const href = locationHref(source, location);
+                return (
+                  <span key={label} className="unconfirmed__where">
+                    {' · '}
+                    {href === null ? <code>{label}</code> : <a href={href} rel="noopener noreferrer"><code>{label}</code></a>}
+                    {location.evidence === 'requirement' && <> <code className="unconfirmed__range">{location.raw}</code></>}
+                  </span>
+                );
+              })}
+            </li>
+          ))}
+        </ul>
+      )}
+      {nodeUnknown && <p className="unconfirmed__node">{m.unconfirmed.nodeUnknown}</p>}
     </section>
   );
 }

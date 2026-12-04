@@ -51,7 +51,8 @@ const CONTENT: Record<string, string> = {
   'docs/README.md': '# not scanned\n',
   'docs/logo.png': 'PNG-BYTES',
   'node_modules/dep/index.js': 'module.exports = {};',
-  'package-lock.json': '{"lockfileVersion":3}',
+  // CHANGED from package-lock.json, which is now read for resolved npm versions; yarn.lock is still never fetched.
+  'yarn.lock': '# yarn lockfile v1\n',
 };
 
 function standardRepo(): FakeRepo {
@@ -233,6 +234,19 @@ describe('loadGitHubTree – file selection and paths', () => {
     // A README outside the root and project folders, images, node_modules, lockfiles, submodules, directories and symlinks are never fetched.
     const fetched = rawCalls(calls).map(c => c.url.slice(c.url.indexOf(SHA) + SHA.length + 1));
     expect(fetched.sort()).toEqual(paths);
+  });
+
+  it('fetches package-lock.json beside package.json, and still skips other lockfiles', async () => {
+    const repo = standardRepo();
+    for (const [path, text] of [['package.json', '{}'], ['package-lock.json', '{"lockfileVersion":3}'], ['app/package-lock.json', '{}'], ['pnpm-lock.yaml', 'x']]) {
+      repo.tree.push(blob(path as string, text as string));
+      repo.files[`${SHA}/${path}`] = text as string;
+    }
+    const { fetch, calls } = fakeGitHub(repo);
+    await loadGitHubTree('https://github.com/octo/hello', { fetch });
+    const fetched = rawCalls(calls).map(c => c.url.slice(c.url.indexOf(SHA) + SHA.length + 1));
+    expect(fetched).toEqual(expect.arrayContaining(['package.json', 'package-lock.json', 'app/package-lock.json']));
+    expect(fetched.some(f => f.endsWith('pnpm-lock.yaml') || f.endsWith('yarn.lock'))).toBe(false);
   });
 
   it('reports the real byte count and returns file content through read()', async () => {

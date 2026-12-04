@@ -17,6 +17,7 @@ import { aiModelScanner } from './aiModelScanner.js';
 import { phpScanner } from './phpScanner.js';
 import { toolVersionsScanner } from './toolVersionsScanner.js';
 import { readmeScanner } from './readmeScanner.js';
+import { npmLockScanner } from './npmLockScanner.js';
 
 /**
  * A scanner returns artifacts (a version with one release cycle) and, for
@@ -38,6 +39,7 @@ export const ALL_SCANNERS: ScannerFn[] = [
   phpScanner,
   toolVersionsScanner,
   readmeScanner,
+  npmLockScanner,
 ];
 
 /**

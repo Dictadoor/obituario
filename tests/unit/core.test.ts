@@ -105,9 +105,12 @@ describe('shouldExclude', () => {
     }
   });
 
-  it('blocks all lockfiles', () => {
+  it('blocks all lockfiles except package-lock.json', () => {
+    // CHANGED: package-lock.json left this list. The npm scanner reads it for the resolved
+    // version of each direct dependency; every other lockfile is still skipped.
+    expect(shouldExclude('package-lock.json', 100)).toBe(false);
     const locks = [
-      'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml',
+      'yarn.lock', 'pnpm-lock.yaml',
       'poetry.lock', 'Pipfile.lock', 'Gemfile.lock', 'go.sum',
     ];
     for (const f of locks) {

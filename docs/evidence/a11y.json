@@ -1,6 +1,6 @@
 {
   "appUrl": "http://localhost:4173/obituario/",
-  "startedAt": "2026-12-03T04:29:45.426Z",
+  "startedAt": "2026-12-04T03:39:55.041Z",
   "checks": [
     {
       "name": "axe: main screen at 1280 px has no violations",
@@ -318,6 +318,6 @@
     }
   ],
   "browserVersion": "158.0.8127.89",
-  "finishedAt": "2026-12-03T04:29:58.273Z",
+  "finishedAt": "2026-12-04T03:40:09.661Z",
   "passed": true
 }

@@ -68,7 +68,11 @@ const MODEL_PATTERNS: ModelPattern[] = [
   },
 ];
 
+/** npm lockfiles list package names and versions, never model IDs in use. */
+const LOCKFILES: ReadonlySet<string> = new Set(['package-lock.json', 'npm-shrinkwrap.json']);
+
 function fileIsCandidate(path: string): boolean {
+  if (LOCKFILES.has(path.slice(path.lastIndexOf('/') + 1))) return false;
   const dotIdx = path.lastIndexOf('.');
   if (dotIdx === -1) return false;
   return SCANNABLE_EXTENSIONS.has(path.slice(dotIdx));

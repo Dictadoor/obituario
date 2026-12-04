@@ -7,7 +7,7 @@
  */
 
 import type { ArchiveErrorCode } from '../core/archiveLimits.js';
-import type { Ecosystem, EolStatus, EvidenceKind } from '../core/models.js';
+import type { Ecosystem, EolStatus, EvidenceKind, SupportTier } from '../core/models.js';
 
 export type Locale = 'en' | 'es';
 export const LOCALES: readonly Locale[] = ['en', 'es'];
@@ -99,6 +99,7 @@ const en = {
     'ai-model': 'AI model',
     php: 'PHP runtime',
     database: 'Database server',
+    npm: 'npm package',
   } satisfies Record<Ecosystem, string>,
   /** What a location says about the version. "version" is a declared version. */
   evidence: {
@@ -106,6 +107,7 @@ const en = {
     requirement: 'Version requirement',
     platform: 'Composer platform target',
     documented: 'Documented requirement',
+    lockfile: 'Resolved in lockfile',
   } satisfies Record<EvidenceKind | 'version', string>,
   requirements: {
     heading: 'Requirements on record',
@@ -129,7 +131,7 @@ const en = {
     heading: 'Notices',
     examined: (n: number) => `${enPlural(n, 'declaration', 'declarations')} examined`,
     empty: 'We found no versions Obituario can evaluate in the scanned files.',
-    emptyHint: 'Obituario reads version declarations such as .nvmrc, .python-version, .php-version and .tool-versions, the engines field in package.json, composer.json, Dockerfiles, Compose files, GitHub Actions workflows, AWS Lambda templates and AI model IDs, plus PHP, MySQL and MariaDB requirements labelled as such in a README. A project without them has nothing to count down.',
+    emptyHint: 'Obituario reads version declarations such as .nvmrc, .python-version, .php-version and .tool-versions, the engines field in package.json, direct dependencies resolved in package-lock.json, composer.json, Dockerfiles, Compose files, GitHub Actions workflows, AWS Lambda templates and AI model IDs, plus PHP, MySQL and MariaDB requirements labelled as such in a README. A project without them has nothing to count down.',
     again: 'Read another repository',
     leadKicker: 'Next end of life',
     summaryLabel: 'Notices by status',
@@ -162,6 +164,24 @@ const en = {
     downloaded: (file: string) => `Downloaded as ${file}`,
     downloadFailed: 'Download failed; use Copy as Markdown instead',
     close: 'Close',
+  },
+  policy: {
+    tier: {
+      regular: 'Supported: regular patches',
+      important: 'Supported: important fixes and security patches',
+      security: 'Supported: security patches only',
+      unsupported: 'No longer supported',
+    } satisfies Record<SupportTier, string>,
+    line: 'Release line',
+    basis: (publisher: string, line: string) =>
+      `Classified by ${publisher}'s supported-versions policy for the ${line} release line, from ${publisher}'s published releases. ${publisher} publishes no end-of-life dates, so there is no countdown.`,
+  },
+  unconfirmed: {
+    heading: 'Support unconfirmed',
+    intro: (n: number) =>
+      `No reliable lifecycle data is available for ${n === 1 ? 'this package' : 'these packages'}, so ${n === 1 ? 'its' : 'their'} support is not confirmed. ${n === 1 ? 'It is' : 'They are'} not counted above.`,
+    nodeUnknown: 'Node.js runtime: the installed version is unknown. No scanned file declares the Node.js version this project runs on.',
+    disclosed: (n: number) => `Support is unconfirmed for ${enPlural(n, 'npm package', 'npm packages')}: no reliable lifecycle data.`,
   },
   press: {
     idleTitle: 'The press is inked and waiting',
@@ -270,12 +290,14 @@ const es: Messages = {
     'ai-model': 'Modelo de IA',
     php: 'Entorno PHP',
     database: 'Servidor de base de datos',
+    npm: 'Paquete npm',
   },
   evidence: {
     version: 'Versión declarada',
     requirement: 'Requisito de versión',
     platform: 'Plataforma objetivo de Composer',
     documented: 'Requisito documentado',
+    lockfile: 'Versión resuelta en el lockfile',
   },
   requirements: {
     heading: 'Requisitos registrados',
@@ -301,7 +323,7 @@ const es: Messages = {
     heading: 'Esquelas',
     examined: (n: number) => `${esPlural(n, 'declaración examinada', 'declaraciones examinadas')}`,
     empty: 'No encontramos versiones que Obituario pueda evaluar en los archivos analizados.',
-    emptyHint: 'Obituario lee declaraciones de versión como .nvmrc, .python-version, .php-version y .tool-versions, el campo engines de package.json, composer.json, Dockerfiles, archivos Compose, flujos de GitHub Actions, plantillas de AWS Lambda e identificadores de modelos de IA, además de requisitos de PHP, MySQL y MariaDB indicados como tales en un README. Un proyecto sin ellas no tiene nada que contar.',
+    emptyHint: 'Obituario lee declaraciones de versión como .nvmrc, .python-version, .php-version y .tool-versions, el campo engines de package.json, las dependencias directas resueltas en package-lock.json, composer.json, Dockerfiles, archivos Compose, flujos de GitHub Actions, plantillas de AWS Lambda e identificadores de modelos de IA, además de requisitos de PHP, MySQL y MariaDB indicados como tales en un README. Un proyecto sin ellas no tiene nada que contar.',
     again: 'Leer otro repositorio',
     leadKicker: 'Próximo fin de vida',
     summaryLabel: 'Esquelas por estado',
@@ -334,6 +356,29 @@ const es: Messages = {
     downloaded: (file: string) => `Descargado como ${file}`,
     downloadFailed: 'No se pudo descargar; usa Copiar como Markdown',
     close: 'Cerrar',
+  },
+  policy: {
+    tier: {
+      regular: 'Con soporte: parches regulares',
+      important: 'Con soporte: correcciones importantes y parches de seguridad',
+      security: 'Con soporte: solo parches de seguridad',
+      unsupported: 'Ya no tiene soporte',
+    },
+    line: 'Línea de versiones',
+    basis: (publisher: string, line: string) =>
+      `Clasificado según la política de versiones con soporte de ${publisher} para la línea ${line}, a partir de las versiones publicadas de ${publisher}. ${publisher} no publica fechas de fin de vida, así que no hay cuenta atrás.`,
+  },
+  unconfirmed: {
+    heading: 'Soporte sin confirmar',
+    intro: (n: number) =>
+      n === 1
+        ? 'No hay datos fiables de ciclo de vida para este paquete, así que su soporte no está confirmado. No se cuenta arriba.'
+        : 'No hay datos fiables de ciclo de vida para estos paquetes, así que su soporte no está confirmado. No se cuentan arriba.',
+    nodeUnknown: 'Entorno Node.js: la versión instalada es desconocida. Ningún archivo analizado indica con qué versión de Node.js se ejecuta este proyecto.',
+    disclosed: (n: number) =>
+      n === 1
+        ? 'El soporte de 1 paquete npm no está confirmado: no hay datos fiables de ciclo de vida.'
+        : `El soporte de ${n} paquetes npm no está confirmado: no hay datos fiables de ciclo de vida.`,
   },
   press: {
     idleTitle: 'La imprenta está entintada y espera',

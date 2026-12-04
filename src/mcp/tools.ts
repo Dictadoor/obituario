@@ -152,6 +152,7 @@ function compact(finding: Finding): Record<string, unknown> {
     eolDate: eolInfo.eolDate,
     supportDate: eolInfo.supportDate ?? null,
     successor: eolInfo.successor ?? null,
+    supportPolicy: eolInfo.supportPolicy ?? null,
     sourceUrl: eolInfo.sourceUrl ?? null,
     locations: artifact.locations.map(l => `${l.file}:${l.line}`),
     migrationPlan: finding.migrationPlan,
@@ -166,6 +167,12 @@ function scanResult(result: ScanResult, label: string): ToolResult {
       summary: result.summary,
       hookContext: result.hookContext,
       findings: sortFindings(result.findings).map(compact),
+      // Packages with no reliable lifecycle data: listed with their evidence, never evaluated.
+      supportUnconfirmed: result.supportUnconfirmed.map(p => ({
+        product: p.product,
+        version: p.cycle,
+        locations: p.locations.map(l => ({ at: `${l.file}:${l.line}`, evidence: l.evidence ?? 'version', raw: l.raw })),
+      })),
       // Minimums and ranges: reported with their evidence, never evaluated.
       requirements: result.requirements.map(r => ({
         ecosystem: r.ecosystem,
@@ -213,6 +220,7 @@ async function checkEolTool(args: Record<string, unknown>, deps: ToolDeps): Prom
       eolDate: eolInfo.eolDate,
       supportDate: eolInfo.supportDate ?? null,
       successor: eolInfo.successor ?? null,
+    supportPolicy: eolInfo.supportPolicy ?? null,
       sourceUrl: eolInfo.sourceUrl ?? null,
       migrationPlan: verdict.migrationPlan,
     },

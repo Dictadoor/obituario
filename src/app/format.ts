@@ -31,6 +31,9 @@ export function isoDay(now: Date): string {
 
 /** The countdown line on a notice. */
 export function countdown(finding: Finding, m: Messages): string {
+  // A published policy without dates (Vite): its tier, never a countdown.
+  const policy = finding.eolInfo.supportPolicy;
+  if (policy !== undefined) return m.policy.tier[policy.tier];
   if (finding.status === 'unknown') return m.countdown.noData;
   if (finding.eolInfo.noEolPlanned === true) return m.countdown.noEolPlanned;
   const days = finding.daysUntilEol;

@@ -326,28 +326,54 @@ try {
       results);
   }
 
-  // ── Copy review: a real repository with no evaluable versions shows the empty state ──
+  // ── npm lifecycle: Patitas Vet resolves Vite 7.3.1 in package-lock.json ──
   {
-    // Dictadoor/veterinaria-patitas-vet: a React + Vite site whose package.json has no
-    // engines field, with no .nvmrc, Dockerfile, workflow or model ID.
+    // CHANGED: this used to check the "no evaluable versions" empty state. Patitas Vet's
+    // package-lock.json resolves vite to 7.3.1 (line 3679), declared as "^7.3.1" at
+    // package.json:29, so Vite's supported-versions policy now classifies it. React and the
+    // other direct dependencies have no reliable lifecycle data, and nothing declares Node.js.
     const sha = 'ac8c8eed5e720c8382ced57438585c0ca5cc5ce8';
     const results = {};
     for (const locale of ['en-US', 'es-ES']) {
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale });
       await page.goto(`${appUrl}?repo=Dictadoor/veterinaria-patitas-vet/tree/${sha}`, { waitUntil: 'domcontentloaded' });
-      await page.locator('.notices__empty').waitFor({ timeout: 120000 });
+      await page.locator('.notices').waitFor({ timeout: 120000 });
+      const vite = page.locator('article.notice', { has: page.locator('.notice__title', { hasText: /^vite 7\.3\.1$/ }) });
+      const found = (await vite.count()) === 1;
       results[locale] = {
-        empty: await page.locator('.notices__empty-title').innerText(),
         source: await page.locator('.notices__source').innerText(),
-        notices: await page.getByRole('article').count(),
+        tally: await page.locator('.tally__item').allInnerTexts(),
+        articles: await page.locator('article.notice .notice__title').allInnerTexts(),
+        vite: found ? {
+          status: await vite.locator('.notice__status').innerText(),
+          support: await vite.locator('.notice__countdown').innerText(),
+          locations: await vite.locator('.notice__locations li').allInnerTexts(),
+          hrefs: await vite.locator('.notice__locations a').evaluateAll(a => a.map(x => x.getAttribute('href'))),
+          source: await vite.locator('a[href="https://vite.dev/releases"]').count(),
+        } : null,
+        unconfirmed: await page.locator('.unconfirmed__name').allInnerTexts(),
+        node: await page.locator('.unconfirmed__node').allInnerTexts(),
       };
-      if (locale === 'en-US') await page.screenshot({ path: 'docs/evidence/patitas-vet-empty-1280.png' });
+      if (locale === 'en-US') await page.screenshot({ path: 'docs/evidence/patitas-vet-npm-1280.png', fullPage: true });
       await page.close();
     }
-    check('Patitas Vet: no evaluable versions, with the empty state in English and Spanish',
-      results['en-US'].empty === 'We found no versions Obituario can evaluate in the scanned files.' &&
-      results['es-ES'].empty === 'No encontramos versiones que Obituario pueda evaluar en los archivos analizados.' &&
-      results['en-US'].notices === 0 && results['en-US'].source.includes(`at commit ${sha.slice(0, 7)}`), results);
+    const en = results['en-US'];
+    const es = results['es-ES'];
+    const blob = (path, line) => `https://github.com/Dictadoor/veterinaria-patitas-vet/blob/${sha}/${path}#L${line}`;
+    check('Patitas Vet: Vite 7.3.1 in the main report, supported under its policy, from package-lock.json:3679 and package.json:29',
+      en.vite !== null && JSON.stringify(en.articles) === JSON.stringify(['vite 7.3.1']) &&
+      en.vite.status === '✦ Alive' && en.vite.support === 'Supported: important fixes and security patches' &&
+      JSON.stringify(en.vite.hrefs) === JSON.stringify([blob('package-lock.json', 3679), blob('package.json', 29)]) &&
+      en.vite.locations[0]?.includes('Resolved in lockfile') && en.vite.locations[1]?.includes('Version requirement') &&
+      en.vite.source === 1 && en.tally.some(t => /^✦\s*1\s*Alive$/.test(t.replace(/\n/g, ' '))) &&
+      en.source.includes(`at commit ${sha.slice(0, 7)}`) &&
+      es.vite?.support === 'Con soporte: correcciones importantes y parches de seguridad', results);
+    check('Patitas Vet: React support stays unconfirmed and the installed Node.js version stays unknown, in English and Spanish',
+      en.unconfirmed.includes('react 19.2.4') && en.unconfirmed.length === 14 && !en.unconfirmed.some(n => n.startsWith('vite ')) &&
+      !en.articles.some(t => t.startsWith('react') || t.startsWith('nodejs')) &&
+      JSON.stringify(en.node) === JSON.stringify(['Node.js runtime: the installed version is unknown. No scanned file declares the Node.js version this project runs on.']) &&
+      es.unconfirmed.includes('react 19.2.4') && es.node[0]?.startsWith('Entorno Node.js: la versión instalada es desconocida.'),
+      { en: { unconfirmed: en.unconfirmed, node: en.node }, es: { node: es.node } });
   }
 
   // ── Copy review: the Ubuntu plan names its real deadline and keeps ESM apart ──

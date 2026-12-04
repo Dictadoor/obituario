@@ -133,7 +133,8 @@ describe('loadGitHubArchive – result', () => {
     const loaded = await loadGitHubArchive('https://github.com/octo/hello', { fetch });
     expect(loaded.bytes).toBe(FIXTURE.length);
     const files = await loaded.reader.list();
-    expect(files.map(f => f.path)).toEqual(['.nvmrc', 'go.mod']);
+    // CHANGED from ['.nvmrc', 'go.mod']: package-lock.json is now read for resolved npm versions.
+    expect(files.map(f => f.path)).toEqual(['.nvmrc', 'go.mod', 'package-lock.json']);
   });
 
   it('works when the response has no stream body', async () => {
@@ -146,7 +147,8 @@ describe('loadGitHubArchive – result', () => {
     } as unknown as Response;
     const { fetch } = recordingFetch(() => response);
     const loaded = await loadGitHubArchive('https://github.com/octo/hello', { fetch });
-    expect((await loaded.reader.list()).length).toBe(2);
+    // CHANGED from 2: package-lock.json is now read for resolved npm versions.
+    expect((await loaded.reader.list()).length).toBe(3);
   });
 });
 
